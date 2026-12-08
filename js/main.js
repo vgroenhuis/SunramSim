@@ -1179,13 +1179,18 @@ class App {
     const p = this.state.plan;
     await this.runStep('fire', async () => {
       const b = this.robot.cfg.biopsy;
-      const dur = 180;
+      // A two-stage (pneumatic) gun first shoots the inner needle, whose notch takes up tissue,
+      // then advances the outer needle over it to cut the sample.
+      const twoStage = b.gun === 'two-stage';
+      const dur = twoStage ? 400 : 180;
       const t0 = performance.now();
       await new Promise((res) => {
         const tick = () => {
           const t = Math.min(1, (performance.now() - t0) / dur);
-          this.state.fire = b.throw * t;
-          this.visual.setFire(this.state.fire, t >= 1);
+          const inner = twoStage ? Math.min(1, 2 * t) : t;
+          const outer = twoStage ? Math.max(0, 2 * t - 1) * b.outerThrow : b.throw * t;
+          this.state.fire = b.throw * inner;
+          this.visual.setFire(this.state.fire, t >= 1, outer);
           this.updateNeedleWorld();
           this.requestRender();
           if (t < 1) requestAnimationFrame(tick); else res();

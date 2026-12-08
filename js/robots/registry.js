@@ -12,6 +12,8 @@ import { MeshRobotVisual } from './meshRobotVisual.js';
 import { createSunram3 } from './sunram3.js';
 import { createSunram4 } from './sunram4.js';
 import { createSunram5 } from './sunram5.js';
+import { createSunram6 } from './sunram6.js';
+import { createSunram7 } from './sunram7.js';
 
 export const ROBOTS = [
   { id: 'sunram1', name: 'Sunram 1', kind: 'parallel (hexapod + insertion)', create: () => ({ robot: createSunram1(), Visual: HexapodVisual }) },
@@ -19,5 +21,6 @@ export const ROBOTS = [
   { id: 'sunram3', name: 'Sunram 3', kind: 'parallel (5 racks, universal joints)', create: () => ({ robot: createSunram3(), Visual: MeshRobotVisual }) },
   { id: 'sunram4', name: 'Sunram 4', kind: 'serial (2 linear, 2 revolute)', create: () => ({ robot: createSunram4(), Visual: MeshRobotVisual }) },
   { id: 'sunram5', name: 'Sunram 5', kind: 'serial (curved rail, 2 revolute, insertion)', create: () => ({ robot: createSunram5(), Visual: MeshRobotVisual }) },
-  { id: 'sunram7', name: 'Sunram 7', kind: 'serial', create: null },
+  { id: 'sunram6', name: 'Sunram 6', kind: 'serial (curved rail, turntable, 2 revolute, insertion; prototype)', create: () => ({ robot: createSunram6(), Visual: MeshRobotVisual }) },
+  { id: 'sunram7', name: 'Sunram 7', kind: 'serial (curved rail, turntable, 2 revolute, insertion)', create: () => ({ robot: createSunram7(), Visual: MeshRobotVisual }) },
 ];

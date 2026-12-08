@@ -7,6 +7,10 @@ A browser-based simulator for the Sunram family of MRI-guided biopsy robots. It 
 - **Sunram 3**: the successor of Sunram 2, with universal joints instead of ball joints in the base.
 - **Sunram 4**: a 4-DOF serial robot: a cart on a rail, two revolute joints driven along curved racks, and needle insertion.
 - **Sunram 5**: the successor of Sunram 4, whose cart swings on a curved rail around the breast holder.
+- **Sunram 6**: a prototype with a turntable on the swinging cart, so the needle can point in any horizontal direction. It was partly built but never finished: the optical-fibre position sensors in each axis were hard to assemble and maintain.
+- **Sunram 7**: the successor of Sunram 6, with the same 5-DOF chain (swing, turntable, lifter, platform, insertion).
+
+Sunram 5, 6 and 7 carry a two-stage pneumatic biopsy gun. When fired, the inner needle shoots forward first, then the outer needle follows. The outer needle cuts off the tissue that sits in the sample notch of the inner needle.
 
 The app opens with just the robot and a **Get started** panel that walks you through a biopsy:
 add an MRI scan, choose a target, position the robot, plan the needle path and perform the biopsy.
@@ -144,7 +148,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 
 ## Sunram 5 geometry: status
 
-`js/robots/sunram5.js` holds the parameters, taken from the SolidWorks model (`Sunram5.STEP`). Sunram 4 and 5 share the serial kinematics in `js/robots/serialRobot.js`.
+`js/robots/sunram5.js` holds the parameters, taken from the SolidWorks model (`Sunram5.STEP`). Sunram 4 to 7 share the serial kinematics in `js/robots/serialRobot.js`.
 
 - **Joint 1 (swing):** the cart runs on a curved rail (radius about 260 mm) around the vertical axis through the breast holder, from −21.6° to 22.1°. At these limits the cart's motor reaches the ends of the ±29.7° rail.
 - **Joints 2 and 3:** the lifter and the platform turn about two parallel axes, 62 mm apart, as on Sunram 4. The platform ranges from −46.4° to −0.2°, where its guide channel reaches the ends of the lifter's curved rack.
@@ -152,11 +156,33 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - **Needle position:** the needle runs 25 mm beside the swing axis, through the hole in the blue outer needle base. When you aim at a target, the robot picks the swing angle that puts its needle line through the target. You choose the pitch; the needle's horizontal direction follows from the swing.
 - **Check against the CAD model:** in the model, the cart has swung 1.42° and the lifter and platform are at zero. The model's needle axis is reproduced.
 - **Display:** CAD meshes in `models/sunram5/` (frosted and clear parts, blue needle bases). `tools/export_sunram5_meshes.py` regenerates them; the pistons and seals inside the motors are left out.
+- **Needles:** Sunram 7's inner and outer needles (`tools/export_sunram67_meshes.py` writes them). They sit on the outer base's axis, with the outer needle placed relative to the outer base as in Sunram 7's gun.
 
 **Still estimates:**
-- The needle: a 2.3 mm placeholder that sticks out 60 mm, until the real needle is added.
 - Lifter range: 0–45°.
 - Insertion range: 0–40 mm.
+- Gun strokes: inner needle 14 mm, outer needle 20.8 mm (as Sunram 7).
+- Motor step sizes and step rate.
+
+## Sunram 6 and 7 geometry: status
+
+`js/robots/sunram6.js` and `js/robots/sunram7.js` hold the parameters, taken from the SolidWorks models (`Sunram6.STEP` and `S7_Assembly.STEP`). The serial kinematics in `js/robots/serialRobot.js` gain an optional turntable joint.
+
+- **Joint 1 (swing):** the cart runs on a curved rail around the breast holder. The range is where the cart reaches the ends of the rail: Sunram 6 −18.3° to 15.3°, Sunram 7 ±13.35°.
+- **Joint 2 (turntable):** turns about a vertical axis on the cart, 230 mm (Sunram 6) or 228 mm (Sunram 7) from the swing axis.
+- **Joints 3 and 4:** lifter and platform, as on Sunram 4 and 5. The axes are 70 mm (Sunram 6) or 60 mm (Sunram 7) apart.
+- **Joint 5:** needle insertion.
+- **Aiming:** with the turntable, the needle's heading is free. When you aim at a target, the robot looks for the swing angle at which the needle line passes the target; the turntable takes the rest of the heading.
+- **Check against the CAD models:** the parts are modelled in one frame at a joint pose read from consecutive parts. The simulator reproduces the models' needle tips to within 1 mm (the bevel).
+- **Biopsy gun:** the inner needle is 185 mm long with an 18 mm sample notch, 6 mm behind its tip. The outer needle is 145 mm long. Both are taken from the models.
+- **Display:** CAD meshes in `models/sunram6/` and `models/sunram7/`. `tools/export_sunram67_meshes.py` regenerates them.
+
+**Still estimates:**
+- Colours: no photos yet.
+- Turntable range: ±30°.
+- Lifter and platform ranges: Sunram 6 0–45°, Sunram 7 0–60°.
+- Insertion range: Sunram 6 −10 to 40 mm, Sunram 7 −30 to 20 mm.
+- Gun strokes, estimated from the gaps between the gun parts: Sunram 6 inner 15 mm and outer 16.2 mm; Sunram 7 inner 14 mm and outer 20.8 mm.
 - Motor step sizes and step rate.
 
 ### CAD meshes
@@ -178,17 +204,20 @@ js/robots/sunram1.js       Sunram 1 parameters (sources documented in the file)
 js/robots/sunram1BasePlate.js base plate outline and holes, generated from the CorelDRAW file
 tools/cdr_contours.py      CorelDRAW (.cdr) drawing → contours in mm
 js/robots/fiveRackRobot.js five-rack kinematics (Sunram 2 and 3): hinge/universal rack-5 condition, straight-line insertion
-js/robots/meshRobotVisual.js rendering from CAD meshes (models/sunram2/ to sunram5/)
+js/robots/meshRobotVisual.js rendering from CAD meshes (models/sunram2/ to sunram7/)
 js/robots/sunram2.js       Sunram 2 parameters
 js/robots/sunram3.js       Sunram 3 parameters
-js/robots/serialRobot.js   serial kinematics (Sunram 4 and 5): straight or curved rail, lifter, platform, insertion
+js/robots/serialRobot.js   serial kinematics (Sunram 4-7): straight or curved rail, optional turntable, lifter, platform, insertion
 js/robots/sunram4.js       Sunram 4 parameters
 js/robots/sunram5.js       Sunram 5 parameters
+js/robots/sunram6.js       Sunram 6 parameters
+js/robots/sunram7.js       Sunram 7 parameters
 tools/export_sunram2_meshes.py  Sunram 2 STEP model → per-body STL meshes
 tools/export_sunram3_meshes.py  Sunram 3 STEP model → per-body STL meshes
 tools/export_sunram4_meshes.py  Sunram 4 STEP model → per-body STL meshes
 tools/export_sunram5_meshes.py  Sunram 5 STEP model → per-body STL meshes
-js/robots/registry.js      list of robots (Sunram 7 is a placeholder)
+tools/export_sunram67_meshes.py Sunram 6 and 7 STEP models → per-body STL meshes (and Sunram 5's needles)
+js/robots/registry.js      list of robots
 js/imaging/                volume model, DICOM loader, synthetic phantom
 js/ui/sliceViews.js        2D reformatted views with overlays
 js/ui/gimbal.js            combined move/rotate manipulator

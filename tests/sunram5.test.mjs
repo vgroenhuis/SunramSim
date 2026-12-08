@@ -42,8 +42,10 @@ test('Sunram 5: tip IK inverts FK (swing found from the tip)', () => {
 
 test('Sunram 5: planning reaches the target with the platform still', () => {
   const home = robot.fk(robot.homeJoints());
-  const target = add(home.tip, [25, 8, -10]);
-  const plan = robot.planNeedle(target, [Math.cos(10 * DEG), 0, -Math.sin(10 * DEG)]);
+  const target = add(home.tip, [20, 3, -6]); // the tip is ~60 mm from the swing axis: keep sideways small
+  // Level path: with the long needle (tip ~150 mm ahead of the platform) a steep pitch at this
+  // height would need the lifter beyond its range.
+  const plan = robot.planNeedle(target, [1, 0, 0]);
   assert.ok(plan.ok, JSON.stringify(plan.violations));
   const fk = robot.fk(plan.q);
   assert.ok(dist(fk.tip, target) < 1e-6);
