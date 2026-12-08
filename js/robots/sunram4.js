@@ -13,6 +13,7 @@
 // where each motor's guide channel reaches the end of its 80° curved rack.
 // PROVISIONAL: insertion range, motor step sizes and frequency, biopsy needle dimensions.
 
+import { NEEDLE_STYLE } from './styles.js';
 import {
   add, sub, scale, normalize, mulMV, mulMM, I3, DEG,
 } from '../core/la.js';
@@ -28,7 +29,6 @@ const about = (pt, R) => ({ p: sub(pt, mulMV(R, pt)), R });
 
 const RESIN = { color: 0xeedc8c, roughness: 0.3 };
 const CLEAR = { color: 0xdfeaec, roughness: 0.15 };
-const STEEL = { color: 0x9aa0a6, metalness: 0.7, roughness: 0.3 };
 
 export const sunram4Config = {
   id: 'sunram4',
@@ -72,7 +72,7 @@ export const sunram4Config = {
       { file: 'platform', body: 'platform', style: RESIN },
       { file: 'holderRack', body: 'holder', style: CLEAR },
       { file: 'holder', body: 'holder', style: RESIN },
-      { file: 'needle', body: 'needle', style: STEEL },
+      { file: 'needle', body: 'needle', style: NEEDLE_STYLE },
     ],
   },
 };

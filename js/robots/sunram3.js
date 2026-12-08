@@ -13,11 +13,11 @@
 // rack plane vertical.
 // PROVISIONAL: stroke limits, universal-joint angle limits, motor step size/frequency, biopsy needle.
 
+import { NEEDLE_STYLE } from './styles.js';
 import { I3 } from '../core/la.js';
 import { FiveRackRobot } from './fiveRackRobot.js';
 
 const RESIN = { color: 0xebe5cf, roughness: 0.3 };
-const STEEL = { color: 0x9aa0a6, metalness: 0.7, roughness: 0.3 };
 
 // Estimated universal-joint ranges (deg), centred on the home pose: carriers tilt ±35°, racks
 // swing ±25° within their plane.
@@ -84,7 +84,7 @@ export const sunram3Config = {
       ...[1, 2, 3, 4].map((k) => ({ file: `ring${k}`, body: `rack${k}`, style: RESIN })),
       { file: 'centerJoint', body: 'centerJoint', style: RESIN },
       { file: 'holder', body: 'holder', style: RESIN },
-      { file: 'needle', body: 'needle', style: STEEL },
+      { file: 'needle', body: 'needle', style: NEEDLE_STYLE },
     ],
   },
 };

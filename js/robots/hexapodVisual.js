@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { NEEDLE_STYLE } from './styles.js';
+import { smoothNormals } from './meshUtils.js';
 import {
   sub, normalize, mulMM, rotBetween, poseToMatrix4Array, composePose, invertPose, add, scale,
 } from '../core/la.js';
@@ -13,7 +15,6 @@ const COLORS = {
   plasticDark: 0xd9d3c3,
   joint: 0xd8b867,
   rack: 0xfaf8f2,
-  needle: 0xb9c0c8,
   gun: 0x8f969c,
   error: 0xe0453a,
   notch: 0xff9a2e,
@@ -183,9 +184,17 @@ export class HexapodVisual {
     needle.procedural.add(tri(gunX0 + 15), tri(gunX1 - 25));
     needle.procedural.add(xCyl(v.gunRadius, gunX0, gunX1 - 40, mat(COLORS.gun)));
     needle.procedural.add(xCyl(v.gunRadius * 0.7, gunX1 - 40, gunX1, mat(0xffffff)));
-    this.cannula = xCyl(bx.diameter / 2, gunX1, 0, mat(COLORS.needle, { metalness: 0.6, roughness: 0.3 }), 12);
+    const { color: needleColor, ...needleOpts } = NEEDLE_STYLE;
+    const needleMat = mat(needleColor, needleOpts);
+    // Cannula up to the trocar point, then a sharp cone ending exactly at the needle tip (x = 0).
+    this.pointLength = 4;
+    this.cannula = xCyl(bx.diameter / 2, gunX1, -this.pointLength, needleMat, 16);
     this.cannulaX0 = gunX1;
     needle.procedural.add(this.cannula);
+    this.point = new THREE.Mesh(new THREE.ConeGeometry(bx.diameter / 2, this.pointLength, 16), needleMat);
+    this.point.rotation.z = -Math.PI / 2; // apex towards +x
+    this.point.position.x = -this.pointLength / 2;
+    needle.procedural.add(this.point);
     // Depth marks every 10 mm on the cannula.
     for (let x = -10; x > gunX1; x -= 10) {
       const mark = xCyl(bx.diameter / 2 + 0.15, x - 0.4, x + 0.4, mat(0x222222), 12);
@@ -263,9 +272,11 @@ export class HexapodVisual {
   /** Biopsy gun stroke: the stylet and cannula advance by `offset` mm relative to the carriage. */
   setFire(offset, showNotch) {
     this.fireOffset = offset;
-    const len = -this.cannulaX0 + offset;
-    this.cannula.scale.y = len / -this.cannulaX0;
+    const full = -this.pointLength - this.cannulaX0;
+    const len = full + offset;
+    this.cannula.scale.y = len / full;
     this.cannula.position.x = this.cannulaX0 + len / 2;
+    this.point.position.x = offset - this.pointLength / 2;
     this.notch.position.x = (-this.robot.cfg.biopsy.tipLength - this.robot.cfg.biopsy.notchLength / 2) + offset;
     this.notch.visible = showNotch;
   }
@@ -290,8 +301,7 @@ export class HexapodVisual {
     let object;
     if (ext === 'stl') {
       const buf = typeof source === 'string' ? await (await fetch(source)).arrayBuffer() : source;
-      const geom = new STLLoader().parse(buf);
-      geom.computeVertexNormals();
+      const geom = smoothNormals(new STLLoader().parse(buf));
       object = new THREE.Mesh(geom, mat(color ?? (name.startsWith('motor') || name === 'base' || name === 'platform' ? COLORS.plastic : COLORS.rack)));
     } else if (ext === 'glb' || ext === 'gltf') {
       const loader = new GLTFLoader();

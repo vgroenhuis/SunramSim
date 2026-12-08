@@ -19,6 +19,13 @@ import { SliceView } from './ui/sliceViews.js';
 import { Gimbal } from './ui/gimbal.js';
 
 const $ = (id) => document.getElementById(id);
+
+// Settings remembered in this browser (localStorage), besides the chosen robot.
+const SETTINGS_KEY = 'sunramsim.settings';
+const SETTING_FIELDS = [
+  'showRobot', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
+  'dirMode', 'azimuth', 'elevation', 'targetAt', 'depthMode', 'depthValue',
+];
 const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
 const fmtV = (v, n = 1) => `(${v.map((x) => fmt(x, n).padStart(7)).join(',')})`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -104,7 +111,10 @@ class App {
     this.initViews();
     this.initUI();
     this.initOverlays();
-    this.loadRobot('sunram1');
+    // Restore the settings of the previous visit (robot, display and procedure options).
+    const saved = this.loadSettings();
+    this.loadRobot(ROBOTS.some((r) => r.id === saved.robot && r.create) ? saved.robot : 'sunram1');
+    this.applySettings(saved);
     this.frameCamera();
     this.updateGuide();
     this.loop();
@@ -112,6 +122,44 @@ class App {
 
   /** Robot base pose in the scan (LPS) frame. */
   get basePose() { return composePose(invertPose(this.volumePose), this.robotWorld); }
+
+  // ---------------------------------------------------------------- remembered settings ------
+  loadSettings() {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; }
+  }
+
+  saveSettings() {
+    if (!this.settingsRestored || !this.robot) return;
+    const out = { robot: this.robot.cfg.id };
+    for (const id of SETTING_FIELDS) {
+      const el = $(id);
+      out[id] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(out)); } catch { /* storage unavailable: settings are not kept */ }
+  }
+
+  /** Put saved values into the controls and run their normal change handlers. */
+  applySettings(saved) {
+    for (const id of SETTING_FIELDS) {
+      const el = $(id), v = saved[id];
+      if (v === undefined) continue;
+      if (el.type === 'checkbox') {
+        if (el.checked === Boolean(v)) continue;
+        el.checked = Boolean(v);
+      } else {
+        if (el.value === String(v)) continue;
+        el.value = String(v);
+        if (el.value !== String(v)) continue; // no longer a valid option
+      }
+      el.dispatchEvent(new Event(el.type === 'range' ? 'input' : 'change'));
+    }
+    for (const id of SETTING_FIELDS) {
+      $(id).addEventListener('change', () => this.saveSettings());
+      $(id).addEventListener('input', () => this.saveSettings());
+    }
+    this.settingsRestored = true;
+    this.saveSettings();
+  }
 
   /** The room's up direction expressed in the scan frame. */
   upInPatient() { return mulMV(transpose(this.volumePose.R), this.state.roomUp); }
@@ -424,6 +472,7 @@ class App {
     $('cadBody').innerHTML = this.visual.bodyNames.map((n) => `<option>${n}</option>`).join('');
     $('cadSection').classList.toggle('hidden', !this.visual.bodyNames.length);
     this.applyRobotOpacity();
+    this.saveSettings();
     // CAD meshes arrive later; apply the opacity setting to them too.
     this.visual.ready?.then(() => this.applyRobotOpacity());
     // Joint state first: the slider builders read it.
@@ -1210,6 +1259,10 @@ class App {
     $('robotSelect').innerHTML = ROBOTS.map((r) => `<option value="${r.id}" ${r.create ? '' : 'disabled'}>${r.name}${r.create ? '' : ' (coming)'}</option>`).join('');
     $('robotSelect').addEventListener('change', (e) => this.loadRobot(e.target.value));
     $('resetView').onclick = () => this.frameCamera();
+    $('resetDefaults').onclick = () => {
+      try { localStorage.removeItem(SETTINGS_KEY); } catch { /* nothing stored */ }
+      window.location.reload();
+    };
 
     // Guide: buttons run named actions; the robot selector switches robots.
     $('guide').addEventListener('click', (e) => {
