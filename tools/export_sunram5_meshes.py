@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Export the Sunram 5 CAD model (SolidWorks STEP export, "Sunram5.STEP") as per-body STL meshes
 for the simulator, in the zero-joint body frames of SerialNeedleRobot.bodyPoses
-(js/robots/serialRobot.js): base, cart motor (on the curved rail), cart (slides sideways on it), lifter, platform, holder (with the blue needle bases).
+(js/robots/serialRobot.js): base, cart motor (on the curved rail), cart (slides sideways on it), lifter, platform, holder and
+the blue inner and outer bases (the gun's pistons, cocked).
 The needles are Sunram 7's, written by tools/export_sunram67_meshes.py. Pistons and seals inside the motors are left out.
 
 Requires the OpenCascade Python bindings:  pip install "cadquery-ocp<7.9" numpy
@@ -87,12 +88,16 @@ def T(R,p): M=np.eye(4); M[:3,:3]=R; M[:3,3]=p; return M
 def about(Pt,R): return T(np.eye(3),Pt)@T(R,np.zeros(3))@T(np.eye(3),-Pt)
 def poses(j1,t1,t2,d):
     cart=T(Rz(j1),[0,0,0]); lifter=cart@about(A,Ry_up(t1)); platform=lifter@about(B0,Ry_up(t2)); holder=platform@T(np.eye(3),[d,0,0])
-    return dict(cartMotor=cart,cart=cart,lifter=lifter,platform=platform,holder=holder,base=np.eye(4))
+    return dict(cartMotor=cart,cart=cart,lifter=lifter,platform=platform,holder=holder,needle=holder,outerNeedle=holder,base=np.eye(4))
 P=poses(PSI,0,0,0)
 print('azimuth of the CAD pose %.4f deg'%PSI)
 owner={'RobotBase':'base','DummyCart':'cart','DummyCartMotor':'cartMotor','DummyLifter':'lifter','DummyPlatform':'platform','DummyNeedleMotor':'platform',
-       'DummyNeedleHolder':'holder','S5InnerBase':'holder','S5OuterBase':'holder'}
-fileof={'S5InnerBase':'needleBases','S5OuterBase':'needleBases'}
+       'DummyNeedleHolder':'holder','S5InnerBase':'needle','S5OuterBase':'outerNeedle'}
+fileof={'S5InnerBase':'innerBase','S5OuterBase':'outerBase'}
+# The blue inner and outer bases are the biopsy gun's pistons; the inner and outer needles ride on them.
+# Shift each from its place in the model back against the rear wall of its chamber (the cocked gun);
+# each has a 21 mm stroke, as in Sunram 7.
+cock={'needle':-19.37,'outerNeedle':-6.07}
 def tris(shape, loc, defl, angd=0.5):
     from OCP.BRepTools import BRepTools
     s=shape.Moved(loc); BRepTools.Clean_s(s); BRepMesh_IncrementalMesh(s,defl,False,angd)
@@ -114,7 +119,8 @@ for it in items:
     if nm not in owner: continue          # pistons and seals sit inside the motors
     body=owner[nm]; f=fileof.get(nm,body)
     Tb=to_base(tris(it['shape'],it['loc'],0.3 if nm=='RobotBase' else 0.15).reshape(-1,3))
-    Minv=np.linalg.inv(P[body]); bodies.setdefault(f,[]).append((Tb@Minv[:3,:3].T+Minv[:3,3]).reshape(-1,3,3))
+    Minv=np.linalg.inv(P[body]); v=Tb@Minv[:3,:3].T+Minv[:3,3]+np.array([cock.get(body,0.0),0,0])
+    bodies.setdefault(f,[]).append(v.reshape(-1,3,3))
 tot=0
 for b,parts in sorted(bodies.items()):
     Tr=np.concatenate(parts).astype(np.float32)

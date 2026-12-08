@@ -15,8 +15,9 @@
 // Robot base frame (mm): origin on the floor on the swing axis (the centre of the breast holder),
 // +z up, +x along the needle at zero swing and pitch. Geometry from the SolidWorks model
 // (Sunram5.STEP), in which the lifter and platform are at zero and the cart has swung 1.42°.
-// The inner and outer needles are Sunram 7's, placed in the outer base as in Sunram 7's gun.
-// PROVISIONAL: gun strokes, motor step sizes and frequency.
+// The inner and outer needles are Sunram 7's, seated in the blue pistons (inner and outer base) as in
+// Sunram 7's gun.
+// PROVISIONAL: motor step sizes and frequency.
 
 import { DEG } from '../core/la.js';
 import { SerialNeedleRobot } from './serialRobot.js';
@@ -33,14 +34,15 @@ export const sunram5Config = {
   year: 2019,
   description: '5-DOF serial robot: a cart swinging on a curved rail around the breast and sliding sideways on it, two revolute joints driven along curved racks, and needle insertion.',
   provisional: true,
-  provisionalNote: 'Geometry and joint ranges are from the CAD model (needles from Sunram 7); the gun strokes and motor parameters are estimates.',
+  provisionalNote: 'Geometry, joint ranges and gun strokes are from the CAD model (needles from Sunram 7); the motor parameters are estimates.',
   joint1: 'azimuth',
   slide: true,
+  flip: ['slide', 'platform'], // slide positive to the right, platform positive = its motor moves up the rack
   // Joint axes at zero joint values (lines along y through these x-z points).
   axis1: [-292.02, 0, 25.2],
   axis2: [-230.02, 0, 25.2],
   needle: {
-    origin: [-82.29, -25, 49.2], // inner needle tip in the platform frame at zero insertion
+    origin: [-114.73, -25, 49.2], // inner needle tip (gun cocked) in the platform frame at zero insertion
     dir: [1, 0, 0],
     min: -13,
     max: 18.2,
@@ -48,23 +50,25 @@ export const sunram5Config = {
   joints: [
     // Swing: the cart motor's centre reaches the ends of the ±23.0° rack on the base (r = 260 mm).
     { name: 'Swing', unit: '°', min: -23.3, max: 22.8, step: 0.25 / 260 / DEG },
-    // Slide: the cart motor's centre reaches the ends of the cart's 68 mm straight rack.
-    { name: 'Slide', unit: 'mm', min: -34.3, max: 33.5, step: 0.25 },
+    // Slide (positive to the right): the cart motor's centre reaches the ends of the cart's 68 mm straight rack.
+    { name: 'Slide', unit: 'mm', min: -33.5, max: 34.3, step: 0.25 },
     // Lifter: at 0° the lifter's rack meets the cart's rack at the top of the arch; at 57° the
     // lifter motor's centre reaches the end of the cart's curved rack.
     { name: 'Lifter', unit: '°', min: 0, max: 57, step: 0.25 / 62 / DEG },
-    // Platform: it collides with the lifter beyond these angles (its rack would allow -60° to 14°).
-    { name: 'Platform', unit: '°', min: -43, max: 0, step: 0.25 / 62 / DEG },
+    // Platform (positive: its motor moves up the lifter's rack, pitching the needle down): it
+    // collides with the lifter beyond these angles (its rack would allow -14° to 60°).
+    { name: 'Platform', unit: '°', min: 0, max: 43, step: 0.25 / 62 / DEG },
     // Insertion: the rack's front end stops against the needle motor at 18.2 mm; backwards, the
     // motor's centre reaches the rear end of the rack.
     { name: 'Insertion', unit: 'mm', min: -13, max: 18.2, step: 0.25 },
   ],
-  home: [0, 0, 22.5, -22.5, 0],
+  home: [0, 0, 22.5, 22.5, 0],
   insertionTravel: 31,
   motors: { stepFrequency: 8 },
-  // Two-stage pneumatic gun with Sunram 7's needles: the inner needle (18 mm sample notch, 6 mm
-  // behind its tip) shoots forward by `throw`, then the outer needle advances by `outerThrow`.
-  biopsy: { gun: 'two-stage', gauge: '14G', diameter: 2.1, throw: 14, outerThrow: 20.8, tipLength: 6, notchLength: 18 },
+  // Two-stage pneumatic gun with Sunram 7's needles, each riding on its blue piston: the inner needle
+  // (18 mm sample notch, 6 mm behind its tip) shoots forward by `throw`, then the outer needle
+  // advances by `outerThrow`. Each piston has 21 mm between the rear and front walls of its chamber.
+  biopsy: { gun: 'two-stage', gauge: '14G', diameter: 2.1, throw: 21, outerThrow: 21, tipLength: 6, notchLength: 18 },
   visual: {
     meshes: 'models/sunram5/',
     basePlateRadius: 300, // used to frame the camera (the robot stands ~260 mm from the swing axis)
@@ -78,7 +82,8 @@ export const sunram5Config = {
       { file: 'lifter', body: 'lifter', style: FROSTED },
       { file: 'platform', body: 'platform', style: RESIN },
       { file: 'holder', body: 'holder', style: RESIN },
-      { file: 'needleBases', body: 'holder', style: BLUE },
+      { file: 'innerBase', body: 'needle', style: BLUE },
+      { file: 'outerBase', body: 'outerNeedle', style: BLUE },
       { file: 'needle', body: 'needle', style: NEEDLE_STYLE },
       { file: 'outerNeedle', body: 'outerNeedle', style: NEEDLE_STYLE },
     ],

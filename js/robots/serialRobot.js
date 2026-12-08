@@ -10,7 +10,9 @@
 //   insertion  the needle holder slides along the platform.
 // Joint vector q = [cart, (slide,) (turntable,) lifter, platform, insertion].
 // The needle stays perpendicular to the cart's y axis; joints 2 and 3 set its height and pitch.
-// Angles are pitch-up positive (rotation about the cart's -y). Body meshes are stored in their
+// Angles are pitch-up positive (rotation about the cart's -y). cfg.flip lists joints ('slide',
+// 'platform') whose displayed value has the opposite sign, so that positive is to the right (slide)
+// or moves the platform's motor up its rack (platform). Body meshes are stored in their
 // zero-joint frames (see tools/export_sunram4_meshes.py and tools/export_sunram5_meshes.py).
 
 import { add, sub, scale, normalize, mulMV, mulMM, transpose, I3, DEG } from '../core/la.js';
@@ -39,6 +41,8 @@ export class SerialNeedleRobot {
     this.slide = !!cfg.slide;
     const s = this.slide ? 1 : 0, t = this.turntable ? 1 : 0;
     this.ix = { cart: 0, slide: s ? 1 : -1, turn: t ? 1 + s : -1, lift: 1 + s + t, plat: 2 + s + t, ins: 3 + s + t };
+    const flip = new Set(cfg.flip || []);
+    this.sgn = { slide: flip.has('slide') ? -1 : 1, plat: flip.has('platform') ? -1 : 1 };
     this.needle = { ...cfg.needle, dir: normalize(cfg.needle.dir) };
     this.stepFrequency = cfg.motors.stepFrequency;
     this.homePlatform = this.platformPose(cfg.home);
@@ -60,7 +64,7 @@ export class SerialNeedleRobot {
   /** Pose of the cart body: the cart on the rail, moved by the slide when there is one. */
   slidePose(q) {
     const cart = this.cartPose(q[0]);
-    return this.slide ? compose(cart, { p: [0, q[this.ix.slide], 0], R: I3() }) : cart;
+    return this.slide ? compose(cart, { p: [0, this.sgn.slide * q[this.ix.slide], 0], R: I3() }) : cart;
   }
 
   /** Pose of the turntable (or the cart body when there is none). */
@@ -76,7 +80,7 @@ export class SerialNeedleRobot {
     const { lift, plat: ip, ins } = this.ix;
     const turn = this.turntablePose(q);
     const lifter = compose(turn, about(this.cfg.axis1, pitch(q[lift])));
-    const plat = compose(lifter, about(this.cfg.axis2, pitch(q[ip])));
+    const plat = compose(lifter, about(this.cfg.axis2, pitch(this.sgn.plat * q[ip])));
     const holder = compose(plat, { p: [q[ins], 0, 0], R: I3() });
     const poses = { cart: this.slidePose(q), lifter, platform: plat, holder };
     if (this.slide) poses.cartMotor = this.cartPose(q[0]);
@@ -187,7 +191,7 @@ export class SerialNeedleRobot {
       for (const d of [wu - Math.sqrt(disc), wu + Math.sqrt(disc)]) {
         const t1 = Math.atan2(w[2] - d * u[2], w[0] - d * u[0]) / DEG;
         const qs = this.withJ12(j1, j2);
-        qs[lift] = t1; qs[plat] = phi - t1; qs[ins] = d;
+        qs[lift] = t1; qs[plat] = this.sgn.plat * (phi - t1); qs[ins] = d;
         sols.push(this.check(qs, extra));
       }
     }
@@ -201,7 +205,7 @@ export class SerialNeedleRobot {
   withJ12(j1, j2 = 0) {
     const q = this.joints.map(() => 0);
     q[0] = j1;
-    if (this.slide) q[this.ix.slide] = j2;
+    if (this.slide) q[this.ix.slide] = this.sgn.slide * j2;
     else if (this.turntable) q[this.ix.turn] = j2;
     return q;
   }

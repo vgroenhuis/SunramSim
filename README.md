@@ -10,15 +10,16 @@ A browser-based simulator for the Sunram family of MRI-guided biopsy robots. It 
 - **Sunram 6**: a prototype with a turntable on the swinging cart, so the needle can point in any horizontal direction. It was partly built but never finished: the optical-fibre position sensors in each axis were hard to assemble and maintain.
 - **Sunram 7**: the successor of Sunram 6, with the same 5-DOF chain (swing, turntable, lifter, platform, insertion).
 
-Sunram 5, 6 and 7 carry a two-stage pneumatic biopsy gun. When fired, the inner needle shoots forward first, then the outer needle follows. The outer needle cuts off the tissue that sits in the sample notch of the inner needle.
+Sunram 5, 6 and 7 carry a two-stage pneumatic biopsy gun. When fired, the inner needle shoots forward first, then the outer needle follows. The outer needle cuts off the tissue that sits in the sample notch of the inner needle. Each needle rides on a blue piston, which has 21 mm to travel between the rear and front walls of its chamber in the needle holder. The gun starts cocked: both pistons are against the rear walls. After the biopsy, the sampled core is shown in orange once the needle has been withdrawn.
 
 The app opens with Sunram 7 (or the robot you last used) and a **Get started** panel that walks you through a biopsy:
 add an MRI scan, choose a target, position the robot, plan the needle path and perform the biopsy.
+Every robot starts with its needle tip at home above the same point on the floor, so switching robots keeps the scene in place.
 All other panels (MRI scan, Robot, Joint control, End-effector pose, Biopsy, Help) start collapsed.
 
 Buttons in the 3D view control objects directly:
 - **Enable robot position gimbal** (at the robot base): move and rotate the whole robot.
-- **Enable joint control** (between base and platform): sliders for each motor and for the biopsy gun's needles, with **Fire** and **Cock** buttons.
+- **Enable joint control** (between base and platform): sliders for each motor and for the biopsy gun's needles, with **Fire** and **Cock** buttons. The pop-up stays put while you drag one of its sliders.
 - **Enable end-effector gimbal** (at the needle tip): move and rotate the needle tip; inverse
   kinematics rejects poses the robot cannot reach and names the limiting joints.
 - **Enable gimbal** and **View settings** (at the scan): move and rotate the scan, and adjust
@@ -153,17 +154,16 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 **Joint ranges.** Each motor may run until its centre reaches the end of its rack, so at least half of the motor still engages the rack. A joint stops earlier where parts collide; collisions were checked on the CAD meshes. The pistons in the STEP file are not all in place, so motor positions come from the motor housings.
 
 - **Joint 1 (swing):** the cart motor runs on a curved rail (radius about 260 mm) around the vertical axis through the breast holder. Range −23.3° to 22.8°, set by the ±23.0° rack on the base.
-- **Joint 2 (slide):** the cart slides sideways on the cart motor (along its y axis), driven along a 68 mm straight rack on the cart. Range −34.3 to 33.5 mm.
+- **Joint 2 (slide):** the cart slides sideways on the cart motor, driven along a 68 mm straight rack on the cart. Positive is to the right, looking along the needle. Range −33.5 to 34.3 mm.
 - **Joint 3 (lifter):** turns about an axis along y, driven along a curved rack on the cart. Range 0–57°. At 0° the lifter's rack meets the cart's rack at the top of their arch; at 57° the motor's centre reaches the end of the cart's rack.
-- **Joint 4 (platform):** turns about a parallel axis 62 mm further on, driven along the lifter's curved rack. Range −43° to 0°, where the platform hits the lifter (the rack alone would allow −60° to 14°). With the lifter below 4°, the platform already hits the cart at −38°.
+- **Joint 4 (platform):** turns about a parallel axis 62 mm further on, driven along the lifter's curved rack. Positive moves the platform's motor up the rack, which tips the needle down. Range 0–43°; beyond these angles the platform hits the lifter (the rack alone would allow −14° to 60°). With the lifter below 4°, the platform already hits the cart at 38°.
 - **Joint 5 (insertion):** the needle holder's straight rack runs through the needle motor. Range −13 to 18.2 mm. At 18.2 mm the rack's front end stops against the motor; at −13 mm the motor's centre reaches the rack's rear end.
 - **Aiming:** the needle runs through the hole in the blue outer needle base. The swing sets the needle's horizontal direction, and the slide shifts the needle line sideways until it passes through the target. So the direction is free within the swing range.
 - **Check against the CAD model:** in the model, the cart has swung 1.42°, and the slide, lifter and platform are at zero. The model's needle axis is reproduced.
 - **Display:** CAD meshes in `models/sunram5/` (frosted and clear parts, blue needle bases; the cart motor and the cart are separate bodies). `tools/export_sunram5_meshes.py` regenerates them; the pistons and seals inside the motors are left out.
-- **Needles:** Sunram 7's inner and outer needles (`tools/export_sunram67_meshes.py` writes them). They sit on the outer base's axis, with the outer needle placed relative to the outer base as in Sunram 7's gun.
+- **Biopsy gun:** the blue inner and outer bases are the gun's pistons, the same design as Sunram 7's. They carry Sunram 7's inner and outer needles, seated in them as in Sunram 7 (`tools/export_sunram67_meshes.py` writes the needles). In the model the pistons sit 19.4 and 6.1 mm ahead of their cocked places.
 
 **Still estimates:**
-- Gun strokes: inner needle 14 mm, outer needle 20.8 mm (as Sunram 7).
 - Motor step sizes and step rate.
 
 ## Sunram 6 and 7 geometry: status
@@ -171,20 +171,19 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 `js/robots/sunram6.js` and `js/robots/sunram7.js` hold the parameters, taken from the SolidWorks models (`Sunram6.STEP` and `S7_Assembly.STEP`). The serial kinematics in `js/robots/serialRobot.js` gain an optional turntable joint.
 
 - **Joint 1 (swing):** the cart runs on a curved rail around the breast holder. The range is where the cart reaches the ends of the rail: Sunram 6 −18.3° to 15.3°, Sunram 7 ±13.35°.
-- **Joint 2 (turntable):** turns about a vertical axis on the cart, 230 mm (Sunram 6) or 228 mm (Sunram 7) from the swing axis.
-- **Joints 3 and 4:** lifter and platform, as on Sunram 4 and 5. The axes are 70 mm (Sunram 6) or 60 mm (Sunram 7) apart.
-- **Joint 5:** needle insertion.
+- **Joint 2 (turntable):** turns about a vertical axis on the cart, 230 mm (Sunram 6) or 228 mm (Sunram 7) from the swing axis. On Sunram 6 it hits the rack on the base beyond ±21.5°.
+- **Joints 3 and 4:** lifter and platform, as on Sunram 4 and 5. The axes are 70 mm (Sunram 6) or 60 mm (Sunram 7) apart. On Sunram 7, as on Sunram 5, a positive platform angle moves the platform's motor up the lifter's rack.
+- **Joint 5:** needle insertion. On Sunram 6 the holder's motor runs along a 161 mm rack on the platform. The range is −13.5 to 147.5 mm, until the motor's centre reaches an end of the rack; no parts collide along the way.
 - **Aiming:** with the turntable, the needle's heading is free. When you aim at a target, the robot looks for the swing angle at which the needle line passes the target; the turntable takes the rest of the heading.
 - **Check against the CAD models:** the parts are modelled in one frame at a joint pose read from consecutive parts. The simulator reproduces the models' needle tips to within 1 mm (the bevel).
-- **Biopsy gun:** the inner needle is 185 mm long with an 18 mm sample notch, 6 mm behind its tip. The outer needle is 145 mm long. Both are taken from the models.
+- **Biopsy gun:** the inner needle is 185 mm long with an 18 mm sample notch, 6 mm behind its tip. The outer needle is 145 mm long. Both are taken from the models. Each blue piston has a 21 mm stroke in its chamber. In the models the pistons are not cocked: Sunram 6's are 20 mm ahead of their cocked places, and Sunram 7's are 8.8 mm (inner) and 3.4 mm (outer) ahead.
 - **Display:** CAD meshes in `models/sunram6/` and `models/sunram7/`. `tools/export_sunram67_meshes.py` regenerates them.
 
 **Still estimates:**
 - Colours: no photos yet.
-- Turntable range: ±30°.
-- Lifter and platform ranges: Sunram 6 0–45°, Sunram 7 0–60°.
-- Insertion range: Sunram 6 −10 to 40 mm, Sunram 7 −30 to 20 mm.
-- Gun strokes, estimated from the gaps between the gun parts: Sunram 6 inner 15 mm and outer 16.2 mm; Sunram 7 inner 14 mm and outer 20.8 mm.
+- Turntable range of Sunram 7: ±30°.
+- Lifter and platform ranges: Sunram 6 0–45° and −45° to 0°, Sunram 7 0–60° and 0–60°.
+- Insertion range of Sunram 7: −30 to 20 mm.
 - Motor step sizes and step rate.
 
 ### CAD meshes

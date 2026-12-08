@@ -51,15 +51,18 @@ WHICH, OUT = sys.argv[2], sys.argv[3]
 S5OUT = sys.argv[4] if len(sys.argv) > 4 else None
 # Per robot: world (STEP, y up) -> robot base frame  x_b = -(z - zc), y_b = -(x - xc), z_b = y - yf,
 # the joint values of the CAD pose, the joint axes at zero joints (base frame) and the part owners.
+# cock: shifts (mm, along the needle) that move each gun piston, with its needle, from its place in the
+# model back against the rear wall of its chamber in the holder (the cocked gun). Each piston has a
+# 21 mm stroke: from the rear wall until its shoulder reaches the front wall.
 CFG = {
  'sunram6': dict(xc=-20.404, zc=-4.608, yf=-0.2, q=[-12.0576, 15.4850, 15.2568, -15.3333, 10.502],
-   turn=[-230.0, 0.0], A=[-318.0, 0, 25.2], B=[-248.0, 0, 25.2], holder='S6_NeedleHolder',
+   turn=[-230.0, 0.0], A=[-318.0, 0, 25.2], B=[-248.0, 0, 25.2], holder='S6_NeedleHolder', cock={'needle':-20.0,'outerNeedle':-20.0},
    owner={'S6_Base':'base','S6_Carrier':'cart','S6_TurnClip':'cart','S6_Turntable':'turntable','S6_Lifter':'lifter',
           'S6_Platform':'platform','S6_NeedleHolder':'holder','S6_FrontGun':'outerNeedle','S6_RearGun':'needle',
           'S6_InnerNeedle':'needle','S6_OuterNeedle':'outerNeedle'},
    files={'S6_FrontGun':'guns','S6_RearGun':'gunsRear','S6_InnerNeedle':'needle','S6_OuterNeedle':'outerNeedle'}),
  'sunram7': dict(xc=0.0, zc=-240.0, yf=-4.0, q=[1.9873, -0.9293, 34.3929, -42.1915, -20.727],
-   turn=[-228.0, 0.0], A=[-298.0, 0, 30.25], B=[-238.0, 0, 30.25], holder='S7_BiopsyGun',
+   turn=[-228.0, 0.0], A=[-298.0, 0, 30.25], B=[-238.0, 0, 30.25], holder='S7_BiopsyGun', cock={'needle':-8.79,'outerNeedle':-3.38},
    owner={'S7_Base':'base','S7_Cart':'cart','Cycloid1eq':'cart','S7_Turntable':'turntable','S7_Lifter':'lifter',
           'S7_Platform':'platform','S7_BiopsyGun':'holder','S7_FrontGun':'outerNeedle','S7_RearGun':'needle',
           'S7_InnerNeedle':'needle','S7_OuterNeedle':'outerNeedle'},
@@ -103,7 +106,8 @@ for it in items:
     if body is None: print('skipped',it['name']); continue
     Tb=to_base(tris(it['shape'],it['loc'],0.3 if body=='base' else 0.12).reshape(-1,3))
     Minv=np.linalg.inv(P[body]); f=CFG['files'].get(key,body)
-    bodies.setdefault(f,[]).append((Tb@Minv[:3,:3].T+Minv[:3,3]).reshape(-1,3,3))
+    v=Tb@Minv[:3,:3].T+Minv[:3,3]+np.array([CFG['cock'].get(body,0.0),0,0])
+    bodies.setdefault(f,[]).append(v.reshape(-1,3,3))
 def write(dirn, name, Tr):
     Tr=np.asarray(Tr,dtype=np.float32)
     n=np.cross(Tr[:,1]-Tr[:,0],Tr[:,2]-Tr[:,0]); n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
@@ -117,12 +121,14 @@ print('total',tot)
 inner=np.concatenate(bodies['needle']).reshape(-1,3); outer=np.concatenate(bodies['outerNeedle']).reshape(-1,3)
 tip=inner[np.argmax(inner[:,0])]; print('inner needle tip (holder frame, zero joints)',tip.round(3),' outer front x',outer[:,0].max().round(3))
 if S5OUT:
-    # Sunram 5 uses the same needles: line them up on its needle axis (y -25, z 49.2), with the
-    # outer needle's position relative to the outer base (front face x -206.7) as in Sunram 7's
-    # front gun (front face x -229.62).
-    for name,src in [('needle','S7_InnerNeedle'),('outerNeedle','S7_OuterNeedle')]:
+    # Sunram 5 uses the same needles and the same pistons (its blue inner and outer bases): seat each
+    # needle in its piston as in Sunram 7, on Sunram 5's needle axis (y -25, z 49.2). Sunram 5's inner
+    # piston sits 9.85 mm and its outer piston 1.96 mm further forward in the holder than Sunram 7's
+    # (matched on the pistons' faces); cocked, they are 19.37 and 6.07 mm behind their model places
+    # (see tools/export_sunram5_meshes.py).
+    for name,src,dx in [('needle','S7_InnerNeedle',9.85-19.37),('outerNeedle','S7_OuterNeedle',1.96-6.07)]:
         it=[i for i in items if i['name'].startswith(src)][0]
         Tb=to_base(tris(it['shape'],it['loc'],0.12).reshape(-1,3)); Minv=np.linalg.inv(P['holder'])
         v=(Tb@Minv[:3,:3].T+Minv[:3,3])
-        v=v+np.array([-206.7-(-229.62), -25.0-(-13.507), 49.2-44.736])
+        v=v+np.array([dx, -25.0-(-13.507), 49.2-44.736])
         write(S5OUT,name,v.reshape(-1,3,3)); print('sunram5',name,'x',v[:,0].min().round(2),'..',v[:,0].max().round(2))

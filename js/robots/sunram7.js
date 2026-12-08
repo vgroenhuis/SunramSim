@@ -11,7 +11,7 @@
 // Robot base frame (mm): origin on the floor on the swing axis (the centre of the breast holder),
 // +z up, +x along the needle at zero joints. Geometry from the SolidWorks model (S7_Assembly.STEP); the
 // joint axes and the CAD pose's joint values follow from the relative placement of the parts.
-// PROVISIONAL: turntable, lifter, platform and insertion ranges, gun strokes, motor parameters.
+// PROVISIONAL: turntable, lifter, platform and insertion ranges, motor parameters.
 
 import { DEG } from '../core/la.js';
 import { SerialNeedleRobot } from './serialRobot.js';
@@ -28,26 +28,28 @@ export const sunram7Config = {
   year: 2021,
   description: '5-DOF serial robot: a cart swinging on a curved rail, a turntable, a lifter and platform on curved racks, and needle insertion with a pneumatic biopsy gun.',
   provisional: true,
-  provisionalNote: 'Geometry, the swing range and the needles are from the CAD model; the other joint ranges, gun strokes and motor parameters are estimates.',
+  provisionalNote: 'Geometry, the swing range and the needles are from the CAD model; the gun strokes too; the other joint ranges and motor parameters are estimates.',
   joint1: 'azimuth',
+  flip: ['platform'], // platform positive = its motor moves up the lifter's rack
   turntable: { axis: [-228, 0] },
   axis1: [-298, 0, 30.25],
   axis2: [-238, 0, 30.25],
-  needle: { origin: [-105.21, -13.507, 44.736], dir: [1, 0, 0], min: -30, max: 20 },
+  needle: { origin: [-114.0, -13.507, 44.736], dir: [1, 0, 0], min: -30, max: 20 }, // inner tip, gun cocked
   joints: [
     // Swing: the carrier's runners reach the ends of the curved rail.
     { name: 'Swing', unit: '°', min: -13.35, max: 13.35, step: 0.25 / 265 / DEG },
     { name: 'Turntable', unit: '°', min: -30, max: 30, step: 0.25 / 110 / DEG },
     { name: 'Lifter', unit: '°', min: 0, max: 60, step: 0.25 / 60 / DEG },
-    { name: 'Platform', unit: '°', min: -60, max: 0, step: 0.25 / 60 / DEG },
+    { name: 'Platform', unit: '°', min: 0, max: 60, step: 0.25 / 60 / DEG },
     { name: 'Insertion', unit: 'mm', min: -30, max: 20, step: 0.25 },
   ],
-  home: [0, 0, 30, -30, -30],
+  home: [0, 0, 30, 30, -30],
   insertionTravel: 40,
   motors: { stepFrequency: 8 },
   // Two-stage gun: the inner needle (with the 18 mm sample notch, 6 mm behind its tip) shoots
-  // forward by `throw`, then the outer needle advances by `outerThrow` to cut the sample.
-  biopsy: { gun: 'two-stage', gauge: '14G', diameter: 2.1, throw: 14, outerThrow: 20.8, tipLength: 6, notchLength: 18 },
+  // forward by `throw`, then the outer needle advances by `outerThrow` to cut the sample. Each needle
+  // rides on a blue piston with 21 mm between the rear and front walls of its chamber.
+  biopsy: { gun: 'two-stage', gauge: '14G', diameter: 2.1, throw: 21, outerThrow: 21, tipLength: 6, notchLength: 18 },
   visual: {
     meshes: 'models/sunram7/',
     basePlateRadius: 320,

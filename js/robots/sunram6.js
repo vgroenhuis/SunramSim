@@ -11,7 +11,7 @@
 // Robot base frame (mm): origin on the floor on the swing axis (the centre of the breast holder),
 // +z up, +x along the needle at zero joints. Geometry from the SolidWorks model (Sunram6.STEP); the
 // joint axes and the CAD pose's joint values follow from the relative placement of the parts.
-// PROVISIONAL: turntable, lifter, platform and insertion ranges, gun strokes, motor parameters.
+// PROVISIONAL: lifter and platform ranges, motor parameters.
 
 import { DEG } from '../core/la.js';
 import { SerialNeedleRobot } from './serialRobot.js';
@@ -28,26 +28,29 @@ export const sunram6Config = {
   year: 2020,
   description: '5-DOF serial robot (partly built prototype): a carrier swinging on a curved rail, a turntable, a lifter and platform on curved racks, and needle insertion with a pneumatic biopsy gun.',
   provisional: true,
-  provisionalNote: 'A prototype that was never finished. Geometry, the swing range and the needles are from the CAD model; the other joint ranges, gun strokes and motor parameters are estimates.',
+  provisionalNote: 'A prototype that was never finished. Geometry, the swing range and the needles are from the CAD model; the turntable and insertion ranges and the gun strokes are from the CAD model; the lifter and platform ranges and motor parameters are estimates.',
   joint1: 'azimuth',
   turntable: { axis: [-230, 0] },
   axis1: [-318, 0, 25.2],
   axis2: [-248, 0, 25.2],
-  needle: { origin: [-216.1, -9.907, 37.386], dir: [1, 0, 0], min: -10, max: 40 },
+  needle: { origin: [-236.1, -9.907, 37.386], dir: [1, 0, 0], min: -13.5, max: 147.5 }, // inner tip, gun cocked
   joints: [
     // Swing: the carrier's runners reach the ends of the curved rail.
     { name: 'Swing', unit: '°', min: -18.3, max: 15.3, step: 0.25 / 265 / DEG },
-    { name: 'Turntable', unit: '°', min: -30, max: 30, step: 0.25 / 110 / DEG },
+    // Turntable: beyond ±21.5° it hits the rack on the base.
+    { name: 'Turntable', unit: '°', min: -21.5, max: 21.5, step: 0.25 / 110 / DEG },
     { name: 'Lifter', unit: '°', min: 0, max: 45, step: 0.25 / 70 / DEG },
     { name: 'Platform', unit: '°', min: -45, max: 0, step: 0.25 / 70 / DEG },
-    { name: 'Insertion', unit: 'mm', min: -10, max: 40, step: 0.25 },
+    // Insertion: the holder's motor runs along the platform's 161 mm rack until its centre reaches an end.
+    { name: 'Insertion', unit: 'mm', min: -13.5, max: 147.5, step: 0.25 },
   ],
   home: [0, 0, 22.5, -22.5, -10],
   insertionTravel: 40,
   motors: { stepFrequency: 8 },
   // Two-stage gun: the inner needle (with the 18 mm sample notch, 6 mm behind its tip) shoots
-  // forward by `throw`, then the outer needle advances by `outerThrow` to cut the sample.
-  biopsy: { gun: 'two-stage', gauge: '14G', diameter: 2.1, throw: 15, outerThrow: 16.2, tipLength: 6, notchLength: 18 },
+  // forward by `throw`, then the outer needle advances by `outerThrow` to cut the sample. Each needle
+  // rides on a blue piston with 21 mm between the rear and front walls of its chamber.
+  biopsy: { gun: 'two-stage', gauge: '14G', diameter: 2.1, throw: 21, outerThrow: 21, tipLength: 6, notchLength: 18 },
   visual: {
     meshes: 'models/sunram6/',
     basePlateRadius: 320,

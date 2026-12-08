@@ -393,12 +393,12 @@ class App {
   placeVolumeInFront() {
     const vol = this.state.volume;
     if (!vol) return;
-    const home = this.robot.needleInBase(this.robot.homePlatform, 0);
-    const tip0 = applyPose(this.robotWorld, home.tip0);
+    const home = this.robot.needleAt(this.robot.homePlatform, this.robot.homeJoints());
+    const tip0 = applyPose(this.robotWorld, home.tip);
     const dir = mulMV(this.robotWorld.R, home.dir);
     const b = vol.bounds();
     const halfAlong = 0.5 * Math.abs(dot(sub(b[1], b[0]), dir.map(Math.abs)));
-    // The scan centre sits a bit more than half its depth ahead of the retracted needle tip.
+    // The scan centre sits a bit more than half its depth ahead of the needle tip at home.
     const centerWorld = add(tip0, scale(dir, halfAlong * 0.55 + 10));
     this.setVolumePose({ p: sub(centerWorld, vol.center), R: I3() });
   }
@@ -493,7 +493,8 @@ class App {
     this.updateGuide();
   }
 
-  /** Default placement: robot upright at the room origin, home needle direction along the room's x. */
+  /** Default placement: robot upright on the floor, home needle direction along the room's x, with the
+   *  needle tip at home above the room origin, so every robot starts in the same place. */
   resetRobotPlacement() {
     if (!this.robot) return;
     const up = this.state.roomUp;
@@ -501,9 +502,11 @@ class App {
     if (Math.abs(dot(xr, up)) > 0.9) xr = [0, 0, 1];
     xr = normalize(sub(xr, scale(up, dot(xr, up))));
     const zr = up, yr = cross(zr, xr);
-    const home = this.robot.needleInBase(this.robot.homePlatform, 0);
+    const home = this.robot.needleAt(this.robot.homePlatform, this.robot.homeJoints());
     const az = Math.atan2(home.dir[1], home.dir[0]);
-    this.setRobotWorld({ p: [0, 0, 0], R: mulMM(transpose([xr, yr, zr]), rotZ(-az)) });
+    const R = mulMM(transpose([xr, yr, zr]), rotZ(-az));
+    const tip = mulMV(R, home.tip);
+    this.setRobotWorld({ p: scale(sub(tip, scale(up, dot(tip, up))), -1), R });
   }
 
   setRobotWorld(T) {
@@ -693,14 +696,14 @@ class App {
     }
   }
 
-  /** Put the gun's needles at the given advances (mm); the sample notch shows once the gun has fully fired. */
+  /** Put the gun's needles at the given advances (mm). */
   setGun(inner, outer = inner) {
     const b = this.robot.cfg.biopsy;
     const twoStage = b.gun === 'two-stage';
     this.state.fire = inner;
     this.state.fireOuter = twoStage ? outer : inner;
-    const fired = inner >= b.throw - 1e-6 && (!twoStage || outer >= b.outerThrow - 1e-6);
-    this.visual?.setFire(inner, fired, this.state.fireOuter);
+    // No marker on the needle itself: the sampled core is shown once the needle is withdrawn.
+    this.visual?.setFire(inner, false, this.state.fireOuter);
     this.updateNeedleWorld();
     this.syncGunUI();
     this.requestRender();
@@ -959,6 +962,13 @@ class App {
       const b = e.target.closest('[data-action]');
       if (b) this.runAction(b.dataset.action);
     });
+    // While a slider in a pop-up is being dragged, the pop-up stays put: following the moving robot
+    // would slide it under the pointer and change the slider further.
+    this.heldPopover = null;
+    for (const pop of [this.jointPop, this.viewPop]) pop.addEventListener('pointerdown', () => { this.heldPopover = pop; });
+    const release = () => { if (this.heldPopover) { this.heldPopover = null; this.requestRender(); } };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
     this.updateOverlayButtons();
   }
 
@@ -1461,7 +1471,7 @@ class App {
     if (s.target) this.targetMarker.position.set(...s.target);
     this.entryMarker.visible = !!s.entry && $('dirMode').value === 'entry';
     if (s.entry) this.entryMarker.position.set(...s.entry);
-    this.coreMesh.visible = !!s.core;
+    this.coreMesh.visible = !!s.core && !s.fire; // the specimen, once the fired needle is out
     if (s.core) {
       const [A, B] = s.core;
       const mid = scale(add(A, B), 0.5);
@@ -1488,7 +1498,7 @@ class App {
     }
     // Pop-ups open beside their button (right, or left when there is no room), vertically centred.
     const place = (pop, anchor) => {
-      if (pop.classList.contains('hidden')) return;
+      if (pop.classList.contains('hidden') || pop === this.heldPopover) return;
       if (!anchor.screen) { pop.style.visibility = 'hidden'; return; }
       pop.style.visibility = '';
       const host = $('view3d').getBoundingClientRect();
