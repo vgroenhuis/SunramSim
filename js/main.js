@@ -30,7 +30,7 @@ function setStatus(msg, bad = false) {
 }
 
 function describeViolations(vs, robot) {
-  const names = { 'length-min': 'leg too short', 'length-max': 'leg too long', 'base-joint-angle': 'base ball joint at limit', 'platform-joint-angle': 'platform ball joint at limit', 'insertion-range': 'insertion out of range' };
+  const names = { 'length-min': 'leg too short', 'length-max': 'leg too long', 'base-joint-angle': 'base ball joint at limit', 'platform-joint-angle': 'platform ball joint at limit', 'insertion-range': 'insertion out of range', 'base-joint-tilt': 'base carrier at its tilt limit', 'base-joint-lateral': 'base joint at its swing limit', hinge: 'hinge cannot follow' };
   return vs.map((v) => `${robot.joints[v.leg].name}: ${names[v.type] || v.type}`).filter((s, i, a) => a.indexOf(s) === i).join('; ');
 }
 
@@ -1032,8 +1032,8 @@ class App {
     s.plan = { ...res, q, qRetracted: quant(res.qRetracted), insertPath: res.insertPath.map(quant), target: s.target, tipGoal: tipGoalW, dir: dirW, preFire, predictedTipError: dist(tipW, tipGoalW), predictedLineError: lineErr };
     const info = $('planInfo');
     if (res.ok) {
-      info.innerHTML = `<span class="ok">Feasible.</span> Insertion ${fmt(res.depth)} mm, roll ${fmt(res.roll / DEG, 0)}°, joint margin ${(res.margin * 100).toFixed(0)}%.<br>`
-        + `Step quantisation: tip error ${fmt(s.plan.predictedTipError, 2)} mm, off-axis ${fmt(lineErr, 2)} mm.`;
+      info.innerHTML = `<span class="ok">Feasible.</span> Insertion ${fmt(res.depth)} mm, roll ${fmt(res.roll / DEG, 0)}°, joint margin ${(res.margin * 100).toFixed(0)}%.`
+        + ($('quantize').checked ? `<br>Discrete motor steps: tip error ${fmt(s.plan.predictedTipError, 2)} mm, off-axis ${fmt(lineErr, 2)} mm.` : '');
     } else {
       info.innerHTML = `<span class="bad">Not reachable</span> from this robot placement: ${describeViolations(res.violations, this.robot)}.<br>Try “Place robot for target”, another direction, or move the robot.`;
     }

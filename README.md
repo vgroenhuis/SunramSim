@@ -4,6 +4,7 @@ A browser-based simulator for the Sunram family of MRI-guided biopsy robots. It 
 
 - **Sunram 1**: a 7-DOF robot made of a pneumatic hexapod plus a needle-insertion stage.
 - **Sunram 2**: a 5-DOF parallel robot. Five racks, driven by linear stepper motors housed in balls in the base, carry the needle holder. Videos: [latest version](https://utwente.yuja.com/V/Video?v=714565&node=3442442&a=36043757), [earlier version with a different needle holder](https://utwente.yuja.com/V/Video?v=714564&node=3442432&a=89843536).
+- **Sunram 3**: the successor of Sunram 2, with universal joints instead of ball joints in the base.
 
 The app opens with just the robot and a **Get started** panel that walks you through a biopsy:
 add an MRI scan, choose a target, position the robot, plan the needle path and perform the biopsy.
@@ -22,7 +23,7 @@ one at a time, with a button to switch. Esc turns the gimbal off.
 
 Features:
 
-- **Joint control**: the six leg lengths and the insertion depth, optionally snapped to the motor step size.
+- **Joint control**: every motor's position. They can optionally snap to the motor step size ("Discrete motor steps", off by default).
 - **End-effector control**: inverse kinematics for the needle-tip pose, by sliders or the gimbal.
 - **Image data**: a DICOM series (files, folder, or drag-and-drop) or the built-in synthetic prone
   breast phantom, shown as slice planes in 3D and in a dock with axial, coronal, sagittal and
@@ -89,11 +90,29 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - **Needle holder:** a front and a rear compound ball (R9), 45 mm apart on the needle axis. Racks 1 and 4 end at the front ball, racks 2 and 3 at the rear ball.
 - **Hinge:** rack 5 ends in a hinge 14.5 mm behind and 10 mm below the front ball, with its axis perpendicular to the needle. The hinge keeps rack 5 perpendicular to its axis, which fixes the needle's roll. Five rack lengths plus this condition give the holder's full pose.
 - **Insertion:** there is no separate insertion motor. The planner moves the whole holder along a straight line over the insertion distance, and checks that every pose on that line is reachable.
-- **Display:** the 3D view uses the CAD meshes in `models/sunram2/`, coloured like the real robot. `tools/export_sunram2_meshes.py` regenerates them from the STEP file.
+- **Display:** the 3D view uses the CAD meshes in `models/sunram2/`, coloured like the real robot; the ball motors are shown grey so they stand out from the white stand. `tools/export_sunram2_meshes.py` regenerates them from the STEP file.
 
 **Still estimates:**
 - Stroke limits: racks 1–4 from 40 to 95 mm, rack 5 from 45 to 140 mm.
 - Base ball-joint tilt limit: 45°. The socket bore would stop the rack tail at about 49°.
+- Motor step size and step rate.
+- Biopsy needle throw and notch dimensions.
+
+## Sunram 3 geometry: status
+
+`js/robots/sunram3.js` holds the parameters, taken from the SolidWorks model (`Stormram3_Assembly.STEP`). Sunram 2 and 3 share the five-rack kinematics in `js/robots/fiveRackRobot.js`.
+
+- **Universal joints:** each motor block turns about a second axis in a green carrier, which turns about a first axis along the robot's y. The joint centres sit at (±27.5, ±40, 60) mm for the front and rear pairs and at (−82.5, 0, 60) mm for motor 5.
+- **Shared carriers:** the two front motors share one carrier, and so do the two rear motors. Each pair of racks therefore lies in a plane through its carrier axis.
+- **Needle holder:** the front and rear compound balls are 55 mm apart. Rack 5 ends in a centre joint, a hinge to the holder plus an eye pin, at (−19, 0, −13) mm from the front ball.
+- **Roll:** rack 5 cannot twist in its base universal joint, so the hinge axis must stay in the plane of rack 5 and the base axis. That fixes the roll.
+- **Check against the CAD model:** forward kinematics from the five rack lengths of the STEP pose reproduces the model's holder joints within 0.05 mm.
+- **Home pose:** needle horizontal, and the front (and rear) rack planes vertical.
+- **Display:** CAD meshes in `models/sunram3/`, coloured like the real robot: grey frame, lime carriers, blue motor blocks, white racks, clear resin holder. `tools/export_sunram3_meshes.py` regenerates them from the STEP file.
+
+**Still estimates:**
+- Stroke limits: racks 1–4 from 40 to 95 mm, rack 5 from 50 to 160 mm.
+- Universal-joint ranges: carriers ±35°, rack swing ±25° around home.
 - Motor step size and step rate.
 - Biopsy needle throw and notch dimensions.
 
@@ -115,10 +134,13 @@ js/robots/hexapodVisual.js three.js rendering, CAD part loading
 js/robots/sunram1.js       Sunram 1 parameters (sources documented in the file)
 js/robots/sunram1BasePlate.js base plate outline and holes, generated from the CorelDRAW file
 tools/cdr_contours.py      CorelDRAW (.cdr) drawing → contours in mm
-js/robots/sunram2.js       Sunram 2 parameters and kinematics (5 racks, hinge, straight-line insertion)
-js/robots/sunram2Visual.js Sunram 2 rendering from CAD meshes (models/sunram2/)
+js/robots/fiveRackRobot.js five-rack kinematics (Sunram 2 and 3): hinge/universal rack-5 condition, straight-line insertion
+js/robots/fiveRackVisual.js five-rack rendering from CAD meshes (models/sunram2/, models/sunram3/)
+js/robots/sunram2.js       Sunram 2 parameters
+js/robots/sunram3.js       Sunram 3 parameters
 tools/export_sunram2_meshes.py  Sunram 2 STEP model → per-body STL meshes
-js/robots/registry.js      list of robots (Sunram 3, 4, 5 and 7 are placeholders)
+tools/export_sunram3_meshes.py  Sunram 3 STEP model → per-body STL meshes
+js/robots/registry.js      list of robots (Sunram 4, 5 and 7 are placeholders)
 js/imaging/                volume model, DICOM loader, synthetic phantom
 js/ui/sliceViews.js        2D reformatted views with overlays
 js/ui/gimbal.js            combined move/rotate manipulator
