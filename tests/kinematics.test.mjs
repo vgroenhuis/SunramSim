@@ -1,11 +1,11 @@
 // Run with: node --test tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStormram1 } from '../js/robots/stormram1.js';
+import { createSunram1 } from '../js/robots/sunram1.js';
 import { fromRPY, mulMM, mulMV, rotZ, dist, DEG, norm, sub, dot } from '../js/core/la.js';
 import { HexapodNeedleRobot } from '../js/robots/hexapodRobot.js';
 
-const robot = createStormram1();
+const robot = createSunram1();
 
 test('home configuration is feasible', () => {
   const ik = robot.ikPlatform(robot.homePlatform, 0);

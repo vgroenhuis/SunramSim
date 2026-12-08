@@ -1,6 +1,6 @@
 # SunramSim
 
-A browser-based simulator for the Stormram/Sunram family of MRI-guided biopsy robots. It currently models **Stormram 1**: a 7-DOF robot made of a pneumatic hexapod plus a needle-insertion stage.
+A browser-based simulator for the Sunram family of MRI-guided biopsy robots. It currently models **Sunram 1**: a 7-DOF robot made of a pneumatic hexapod plus a needle-insertion stage.
 
 The app opens with just the robot and a **Get started** panel that walks you through a biopsy:
 add an MRI scan, choose a target, position the robot, plan the needle path and perform the biopsy.
@@ -57,15 +57,15 @@ node tests/make-test-dicom.mjs out-dir    # writes an oblique test DICOM series 
 
 Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-joint centre to platform ball-joint centre) and `d` is the insertion depth (mm).
 
-## Stormram 1 geometry: status
+## Sunram 1 geometry: status
 
-`js/robots/stormram1.js` documents where each number comes from.
+`js/robots/sunram1.js` documents where each number comes from.
 
 **From CAD:**
 - The six base ball joints. They sit on a 100 mm radius every 60°, as in the base plate drawing (`Delrin_6mm_base_plate_round.cdr`), and the SolidWorks frame model (`Stormram1_frame_step.STEP`) agrees exactly.
 - The 10° tilted base cups.
 - The rack, motor and ball dimensions, and which platform ball each leg connects to.
-- The base plate outline and holes, in `js/robots/stormram1BasePlate.js`.
+- The base plate outline and holes, in `js/robots/sunram1BasePlate.js`.
 
 **Still provisional:**
 - The platform ball positions (the STEP mounts are known to be wrong).
@@ -93,10 +93,10 @@ js/core/la.js              small linear-algebra library (plain arrays; runs in b
 js/robots/stewart.js       generic Gough-Stewart IK / Newton FK / Jacobian / joint limits
 js/robots/hexapodRobot.js  hexapod + insertion axis: needle kinematics, trajectory planning, quantisation
 js/robots/hexapodVisual.js three.js rendering, CAD part loading
-js/robots/stormram1.js     Stormram 1 parameters (sources documented in the file)
-js/robots/stormram1BasePlate.js  base plate outline and holes, generated from the CorelDRAW file
+js/robots/sunram1.js       Sunram 1 parameters (sources documented in the file)
+js/robots/sunram1BasePlate.js base plate outline and holes, generated from the CorelDRAW file
 tools/cdr_contours.py      CorelDRAW (.cdr) drawing → contours in mm
-js/robots/registry.js      list of robots (Stormram 2/3, Sunram 5/7 etc. are placeholders)
+js/robots/registry.js      list of robots (Sunram 2, 3, 4, 5 and 7 are placeholders)
 js/imaging/                volume model, DICOM loader, synthetic phantom
 js/ui/sliceViews.js        2D reformatted views with overlays
 js/ui/gimbal.js            combined move/rotate manipulator
