@@ -1,0 +1,124 @@
+// three.js rendering of a five-rack robot (Sunram 2, Sunram 3) from CAD meshes. Each STL file in
+// cfg.visual.meshes is stored in the frame of the body it rides on (see FiveRackRobot.bodyPoses and
+// tools/export_*_meshes.py): `base` in the robot base frame, motorK / rackK (and ringK) in the leg
+// frame, middle carriers and the centre joint in their own frames, holder and needle in the holder
+// frame. Simple placeholder shapes are shown until the meshes have loaded.
+
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { poseToMatrix4Array } from '../core/la.js';
+
+const ERROR_GLOW = 0x7a1010;
+
+function setPose(obj, T) {
+  obj.matrixAutoUpdate = false;
+  obj.matrix.fromArray(poseToMatrix4Array(T));
+  obj.matrixWorldNeedsUpdate = true;
+}
+
+/**
+ * Material from a part's style: { color, opacity?, metalness?, roughness?, below?: { z, color } }.
+ * `below` paints the part in a second colour where its local z is under the given height.
+ */
+function makeMaterial(style) {
+  const m = new THREE.MeshStandardMaterial({
+    color: style.color,
+    roughness: style.roughness ?? 0.55,
+    metalness: style.metalness ?? 0.02,
+    transparent: style.opacity != null,
+    opacity: style.opacity ?? 1,
+  });
+  if (style.below) {
+    const { z, color } = style.below;
+    m.customProgramCacheKey = () => `below:${z}:${color}`;
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.otherColor = { value: new THREE.Color(color) };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPos = position;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPos;\nuniform vec3 otherColor;')
+        .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( vPos.z < ${Number(z).toFixed(2)} ? otherColor : diffuse, opacity );`);
+    };
+  }
+  return m;
+}
+
+export class FiveRackVisual {
+  constructor(robot) {
+    this.robot = robot;
+    const v = robot.cfg.visual;
+    this.root = new THREE.Group();
+    this.root.name = `${robot.cfg.name} base frame`;
+    this.bodyNames = []; // CAD parts are built in; the "load part" panel does not apply
+    this.groups = {};
+    const body = (name, parent = this.root) => {
+      const g = new THREE.Group();
+      g.name = name;
+      parent.add(g);
+      this.groups[name] = g;
+      return g;
+    };
+    body('base');
+    for (const name of Object.keys(robot.bodyPoses(robot.homePlatform))) if (name !== 'holder') body(name);
+    const holder = body('holder');
+    this.needleGroup = body('needle', holder);
+
+    // Materials per part; leg parts are listed per leg so that a leg at a limit can glow red.
+    this.legMaterials = [[], [], [], [], []];
+    this.parts = v.parts.map((part) => {
+      const material = makeMaterial(part.style);
+      const leg = /(?:motor|rack|ring)(\d)/.exec(part.file);
+      if (leg) this.legMaterials[Number(leg[1]) - 1].push(material);
+      return { ...part, material };
+    });
+
+    // Placeholders until the STL files arrive.
+    this.placeholders = [];
+    const ph = (g, mesh) => { g.add(mesh); this.placeholders.push(mesh); };
+    const grey = new THREE.MeshStandardMaterial({ color: 0xb8bcc2 });
+    for (let k = 1; k <= 5; k++) {
+      ph(this.groups[`motor${k}`], new THREE.Mesh(new THREE.SphereGeometry(20, 20, 12), grey));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 100), grey);
+      bar.position.z = -56;
+      ph(this.groups[`rack${k}`], bar);
+    }
+
+    // Needle notch (shown after firing), in the holder frame.
+    const b = robot.cfg.biopsy, tipX = robot.needle.origin[0];
+    this.notch = new THREE.Mesh(new THREE.CylinderGeometry(b.diameter / 2 + 0.3, b.diameter / 2 + 0.3, b.notchLength, 12),
+      new THREE.MeshStandardMaterial({ color: 0xff9a2e, emissive: 0x552200 }));
+    this.notch.rotation.z = -Math.PI / 2;
+    this.notch.position.x = tipX - b.tipLength - b.notchLength / 2;
+    this.notch.visible = false;
+    this.needleGroup.add(this.notch);
+
+    this.ready = this.loadMeshes(v.meshes);
+  }
+
+  async loadMeshes(dir) {
+    const loader = new STLLoader();
+    await Promise.all(this.parts.map(async (part) => {
+      try {
+        const geom = await loader.loadAsync(`${dir}${part.file}.stl`);
+        geom.computeVertexNormals();
+        this.groups[part.body].add(new THREE.Mesh(geom, part.material));
+      } catch (e) {
+        console.warn(`${this.robot.cfg.name} mesh ${part.file} not loaded`, e);
+      }
+    }));
+    for (const m of this.placeholders) m.parent?.remove(m);
+  }
+
+  update(state) {
+    for (const [name, T] of Object.entries(this.robot.bodyPoses(state.platform))) setPose(this.groups[name], T);
+    const bad = new Set((state.violations || []).map((v) => v.leg));
+    this.legMaterials.forEach((mats, k) => mats.forEach((m) => m.emissive.setHex(bad.has(k) ? ERROR_GLOW : 0x000000)));
+  }
+
+  /** Biopsy firing: the needle advances by `offset` mm in the holder. */
+  setFire(offset, showNotch) {
+    this.needleGroup.position.x = offset;
+    this.notch.visible = showNotch;
+  }
+}
