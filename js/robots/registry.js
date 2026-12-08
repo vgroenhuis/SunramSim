@@ -8,14 +8,15 @@
 import { createSunram1 } from './sunram1.js';
 import { HexapodVisual } from './hexapodVisual.js';
 import { createSunram2 } from './sunram2.js';
-import { FiveRackVisual } from './fiveRackVisual.js';
+import { MeshRobotVisual } from './meshRobotVisual.js';
 import { createSunram3 } from './sunram3.js';
+import { createSunram4 } from './sunram4.js';
 
 export const ROBOTS = [
   { id: 'sunram1', name: 'Sunram 1', kind: 'parallel (hexapod + insertion)', create: () => ({ robot: createSunram1(), Visual: HexapodVisual }) },
-  { id: 'sunram2', name: 'Sunram 2', kind: 'parallel (5 racks, hinge)', create: () => ({ robot: createSunram2(), Visual: FiveRackVisual }) },
-  { id: 'sunram3', name: 'Sunram 3', kind: 'parallel (5 racks, universal joints)', create: () => ({ robot: createSunram3(), Visual: FiveRackVisual }) },
-  { id: 'sunram4', name: 'Sunram 4', kind: 'serial', create: null },
+  { id: 'sunram2', name: 'Sunram 2', kind: 'parallel (5 racks, hinge)', create: () => ({ robot: createSunram2(), Visual: MeshRobotVisual }) },
+  { id: 'sunram3', name: 'Sunram 3', kind: 'parallel (5 racks, universal joints)', create: () => ({ robot: createSunram3(), Visual: MeshRobotVisual }) },
+  { id: 'sunram4', name: 'Sunram 4', kind: 'serial (2 linear, 2 revolute)', create: () => ({ robot: createSunram4(), Visual: MeshRobotVisual }) },
   { id: 'sunram5', name: 'Sunram 5', kind: 'serial', create: null },
   { id: 'sunram7', name: 'Sunram 7', kind: 'serial', create: null },
 ];

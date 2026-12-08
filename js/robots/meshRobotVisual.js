@@ -1,8 +1,8 @@
-// three.js rendering of a five-rack robot (Sunram 2, Sunram 3) from CAD meshes. Each STL file in
-// cfg.visual.meshes is stored in the frame of the body it rides on (see FiveRackRobot.bodyPoses and
-// tools/export_*_meshes.py): `base` in the robot base frame, motorK / rackK (and ringK) in the leg
-// frame, middle carriers and the centre joint in their own frames, holder and needle in the holder
-// frame. Simple placeholder shapes are shown until the meshes have loaded.
+// three.js rendering of a robot from CAD meshes (Sunram 2, 3, 4). Each STL file in cfg.visual.meshes
+// is stored in the frame of the body it rides on, as given by robot.bodyPoses(platform, q) and
+// written by tools/export_*_meshes.py: `base` in the robot base frame, the moving bodies in their
+// own frames, the needle in the holder frame. Parts of motors/racks named "...K" glow red when leg
+// or joint K is at a limit. Simple placeholder shapes are shown until the meshes have loaded.
 
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
@@ -44,7 +44,7 @@ function makeMaterial(style) {
   return m;
 }
 
-export class FiveRackVisual {
+export class MeshRobotVisual {
   constructor(robot) {
     this.robot = robot;
     const v = robot.cfg.visual;
@@ -60,15 +60,15 @@ export class FiveRackVisual {
       return g;
     };
     body('base');
-    for (const name of Object.keys(robot.bodyPoses(robot.homePlatform))) if (name !== 'holder') body(name);
+    for (const name of Object.keys(robot.bodyPoses(robot.homePlatform, robot.homeJoints()))) if (name !== 'holder') body(name);
     const holder = body('holder');
     this.needleGroup = body('needle', holder);
 
     // Materials per part; leg parts are listed per leg so that a leg at a limit can glow red.
-    this.legMaterials = [[], [], [], [], []];
+    this.legMaterials = Array.from({ length: robot.joints.length }, () => []);
     this.parts = v.parts.map((part) => {
       const material = makeMaterial(part.style);
-      const leg = /(?:motor|rack|ring)(\d)/.exec(part.file);
+      const leg = /(?:motor|rack|ring)(\d)$/.exec(part.file);
       if (leg) this.legMaterials[Number(leg[1]) - 1].push(material);
       return { ...part, material };
     });
@@ -77,7 +77,7 @@ export class FiveRackVisual {
     this.placeholders = [];
     const ph = (g, mesh) => { g.add(mesh); this.placeholders.push(mesh); };
     const grey = new THREE.MeshStandardMaterial({ color: 0xb8bcc2 });
-    for (let k = 1; k <= 5; k++) {
+    for (let k = 1; this.groups[`motor${k}`]; k++) {
       ph(this.groups[`motor${k}`], new THREE.Mesh(new THREE.SphereGeometry(20, 20, 12), grey));
       const bar = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 100), grey);
       bar.position.z = -56;
@@ -85,11 +85,11 @@ export class FiveRackVisual {
     }
 
     // Needle notch (shown after firing), in the holder frame.
-    const b = robot.cfg.biopsy, tipX = robot.needle.origin[0];
+    const b = robot.cfg.biopsy, [tipX, tipY, tipZ] = robot.needle.origin;
     this.notch = new THREE.Mesh(new THREE.CylinderGeometry(b.diameter / 2 + 0.3, b.diameter / 2 + 0.3, b.notchLength, 12),
       new THREE.MeshStandardMaterial({ color: 0xff9a2e, emissive: 0x552200 }));
     this.notch.rotation.z = -Math.PI / 2;
-    this.notch.position.x = tipX - b.tipLength - b.notchLength / 2;
+    this.notch.position.set(tipX - b.tipLength - b.notchLength / 2, tipY, tipZ);
     this.notch.visible = false;
     this.needleGroup.add(this.notch);
 
@@ -111,7 +111,7 @@ export class FiveRackVisual {
   }
 
   update(state) {
-    for (const [name, T] of Object.entries(this.robot.bodyPoses(state.platform))) setPose(this.groups[name], T);
+    for (const [name, T] of Object.entries(this.robot.bodyPoses(state.platform, state.q))) setPose(this.groups[name], T);
     const bad = new Set((state.violations || []).map((v) => v.leg));
     this.legMaterials.forEach((mats, k) => mats.forEach((m) => m.emissive.setHex(bad.has(k) ? ERROR_GLOW : 0x000000)));
   }
