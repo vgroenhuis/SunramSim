@@ -1,14 +1,18 @@
 // Robots known to the simulator. Each available entry provides `create()` returning
 // { robot, Visual } where robot exposes the kinematic interface used by the app:
-//   joints[], homeJoints(), fk(q, guess), ikPlatform(pose, d), platformFromTip(tip, R, d),
-//   planNeedle(target, dir, opts), quantize(q), needle {dir, min, max}, homePlatform, cfg.biopsy
+//   joints[], legCount, hasInsertionJoint, homeJoints(), fk(q, guess), inverse(pose, q),
+//   needleAt(pose, q), needleInBase(pose, d), poseForTip(tip, R, q), retracted(q), insertion(q),
+//   planNeedle(target, dir, opts) -> { q, qRetracted, insertPath, ... }, quantize(q),
+//   needle {origin, dir, min, max}, homePlatform, stepFrequency, cfg.biopsy, cfg.visual
 
 import { createSunram1 } from './sunram1.js';
 import { HexapodVisual } from './hexapodVisual.js';
+import { createSunram2 } from './sunram2.js';
+import { Sunram2Visual } from './sunram2Visual.js';
 
 export const ROBOTS = [
   { id: 'sunram1', name: 'Sunram 1', kind: 'parallel (hexapod + insertion)', create: () => ({ robot: createSunram1(), Visual: HexapodVisual }) },
-  { id: 'sunram2', name: 'Sunram 2', kind: 'parallel', create: null },
+  { id: 'sunram2', name: 'Sunram 2', kind: 'parallel (5 racks, hinge)', create: () => ({ robot: createSunram2(), Visual: Sunram2Visual }) },
   { id: 'sunram3', name: 'Sunram 3', kind: 'parallel', create: null },
   { id: 'sunram4', name: 'Sunram 4', kind: 'serial', create: null },
   { id: 'sunram5', name: 'Sunram 5', kind: 'serial', create: null },

@@ -31,6 +31,20 @@ export class HexapodNeedleRobot {
 
   get dof() { return this.joints.length; }
 
+  // ---- Robot interface used by the app (shared with robots without an insertion joint) ----------
+  get hasInsertionJoint() { return true; }
+  get legCount() { return 6; }
+  /** Needle tip/direction (base frame) for platform pose and joint vector q. */
+  needleAt(platform, q) { return this.needleInBase(platform, q[6]); }
+  /** Joints and feasibility for a platform pose, keeping the insertion of q. */
+  inverse(platform, q) { return this.ikPlatform(platform, q[6]); }
+  /** Platform pose that puts the needle tip at `tip` with orientation R, at the insertion of q. */
+  poseForTip(tip, R, q) { return this.platformFromTip(tip, R, q[6]); }
+  /** q with the needle retracted. */
+  retracted(q) { return [...q.slice(0, 6), this.needle.min]; }
+  /** Insertion depth shown to the user. */
+  insertion(q) { return q[6]; }
+
   homeJoints() {
     const { lengths } = this.kin.ik(this.homePlatform);
     return [...lengths, this.needle.min];
@@ -110,6 +124,8 @@ export class HexapodNeedleRobot {
     }
     // Retracted configuration: same platform pose, needle at minimum depth.
     best.qRetracted = [...best.q.slice(0, 6), this.needle.min];
+    // Only the insertion joint moves during insertion, so the straight path needs no waypoints.
+    best.insertPath = [best.qRetracted, best.q];
     best.dir = dir;
     best.target = target;
     return best;

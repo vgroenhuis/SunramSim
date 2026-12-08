@@ -76,12 +76,14 @@
             </div>
             <label class="check"><input type="checkbox" id="showRobot" checked> Show robot</label>
             <label class="check"><input type="checkbox" id="robotGhost"> Semi-transparent robot</label>
-            <h3>CAD parts</h3>
-            <p class="hint">Load STL/GLB parts exported in the CAD assembly frame at the home configuration (mm).</p>
-            <label class="field">Body <select id="cadBody"></select></label>
-            <div class="row">
-              <label class="file-btn">Load part…<input type="file" id="cadFile" accept=".stl,.glb,.gltf" hidden></label>
-              <button id="cadClear">Remove part</button>
+            <div id="cadSection">
+              <h3>CAD parts</h3>
+              <p class="hint">Load STL/GLB parts exported in the CAD assembly frame at the home configuration (mm).</p>
+              <label class="field">Body <select id="cadBody"></select></label>
+              <div class="row">
+                <label class="file-btn">Load part…<input type="file" id="cadFile" accept=".stl,.glb,.gltf" hidden></label>
+                <button id="cadClear">Remove part</button>
+              </div>
             </div>
           </div>
         </details>

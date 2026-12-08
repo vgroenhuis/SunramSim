@@ -419,14 +419,19 @@ class App {
     this.robotRoot.add(this.grid);
     $('robotSelect').value = id;
     $('robotName').textContent = robot.cfg.name;
-    $('robotDesc').innerHTML = `${esc(robot.cfg.description)}${robot.cfg.provisional ? `<br><span class="warn">${esc(robot.cfg.provisionalNote || 'Geometry is provisional.')}</span>` : ''}`;
+    const links = (robot.cfg.links || []).map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('<br>');
+    $('robotDesc').innerHTML = `${esc(robot.cfg.description)}${robot.cfg.provisional ? `<br><span class="warn">${esc(robot.cfg.provisionalNote || 'Geometry is provisional.')}</span>` : ''}${links ? `<br>${links}` : ''}`;
     $('cadBody').innerHTML = this.visual.bodyNames.map((n) => `<option>${n}</option>`).join('');
+    $('cadSection').classList.toggle('hidden', !this.visual.bodyNames.length);
+    this.visual.ready?.then(() => this.requestRender());
+    // Joint state first: the slider builders read it.
+    this.q = robot.homeJoints();
+    this.platform = robot.homePlatform;
+    this.lastIK = null;
     this.jointRowSets = [];
     this.buildJointUI($('jointSliders'));
     if (this.jointPop) this.buildJointUI(this.jointPop.querySelector('.pop-joints'));
     this.buildCartesianUI();
-    this.q = robot.homeJoints();
-    this.platform = robot.homePlatform;
     this.resetRobotPlacement();
     this.placeVolumeInFront();
     this.clearProcedure();
@@ -488,7 +493,7 @@ class App {
     if (!fk.ok) { setStatus('Forward kinematics did not converge for these leg lengths.', true); return false; }
     this.q = [...q];
     this.platform = fk.platform;
-    const ik = this.robot.ikPlatform(fk.platform, q[6]);
+    const ik = this.robot.inverse(fk.platform, q);
     this.lastIK = ik;
     this.visual.update({ platform: fk.platform, q, legDirs: ik.legDirs, violations: ik.violations });
     this.updateNeedleWorld();
@@ -503,7 +508,7 @@ class App {
   /** Needle state in the scan frame (used by the slice views and the biopsy evaluation). */
   updateNeedleWorld() {
     if (!this.robot || !this.platform) return;
-    const nb = this.robot.needleInBase(this.platform, this.q[6]);
+    const nb = this.robot.needleAt(this.platform, this.q);
     const T = this.basePose;
     const dir = mulMV(T.R, nb.dir);
     const s = this.state;
@@ -515,28 +520,42 @@ class App {
     };
   }
 
-  /** Animate to joint goal q (synchronised joint interpolation at the motor step rate). */
-  moveJoints(qGoal, { label = 'Moving' } = {}) {
+  /**
+   * Animate to a joint goal, or through a list of joint waypoints, with synchronised joint
+   * interpolation at the motor step rate.
+   */
+  moveJoints(goal, { label = 'Moving' } = {}) {
     if (this.motion) this.motion.cancel();
     const speed = Number($('speed').value);
-    const q0 = [...this.q];
     const quant = $('quantize').checked;
-    if (quant) qGoal = this.robot.quantize(qGoal);
-    const steps = qGoal.map((g, i) => Math.abs(g - q0[i]) / this.robot.joints[i].step);
-    const maxSteps = Math.max(...steps);
-    const T = speed === 0 ? 0 : maxSteps / this.robot.stepFrequency / speed;
+    const path = (Array.isArray(goal[0]) ? goal : [goal]).map((q) => (quant ? this.robot.quantize(q) : q));
+    const pts = [[...this.q], ...path];
+    // Duration of each segment: the motor with the most steps sets the pace.
+    const segSteps = pts.slice(1).map((q, k) => Math.max(...q.map((g, i) => Math.abs(g - pts[k][i]) / this.robot.joints[i].step)));
+    const totalSteps = segSteps.reduce((a, b) => a + b, 0);
+    const T = speed === 0 ? 0 : totalSteps / this.robot.stepFrequency / speed;
     return new Promise((resolve) => {
       const t0 = performance.now();
       let cancelled = false;
-      const motion = { cancel: () => { cancelled = true; resolve(false); } };
-      this.motion = motion;
+      this.motion = { cancel: () => { cancelled = true; resolve(false); } };
+      const at = (t) => {
+        let s = t * totalSteps;
+        for (let k = 0; k < segSteps.length; k++) {
+          if (s <= segSteps[k] || k === segSteps.length - 1) {
+            const f = segSteps[k] > 0 ? Math.min(1, s / segSteps[k]) : 1;
+            return pts[k].map((a, i) => a + (pts[k + 1][i] - a) * f);
+          }
+          s -= segSteps[k];
+        }
+        return pts[pts.length - 1];
+      };
       const tick = () => {
         if (cancelled) return;
         const t = T === 0 ? 1 : Math.min(1, (performance.now() - t0) / 1000 / T);
-        let q = q0.map((a, i) => a + (qGoal[i] - a) * t);
-        if (quant) q = this.robot.quantize(q);
-        this.applyJoints(t >= 1 ? qGoal : q);
-        setStatus(`${label}… ${(t * 100).toFixed(0)}% (${(T * (1 - t)).toFixed(1)} s left, ${maxSteps.toFixed(0)} steps at ${this.robot.stepFrequency} Hz${speed > 1 ? ` ×${speed}` : ''})`);
+        let q = at(t);
+        if (quant && t < 1) q = this.robot.quantize(q);
+        this.applyJoints(t >= 1 ? pts[pts.length - 1] : q);
+        setStatus(`${label}… ${(t * 100).toFixed(0)}% (${(T * (1 - t)).toFixed(1)} s left, ${totalSteps.toFixed(0)} steps at ${this.robot.stepFrequency} Hz${speed > 1 ? ` ×${speed}` : ''})`);
         if (t < 1) requestAnimationFrame(tick);
         else { this.motion = null; resolve(true); }
       };
@@ -612,7 +631,7 @@ class App {
   }
 
   cartesianFromState() {
-    const nb = this.robot.needleInBase(this.platform, this.q[6]);
+    const nb = this.robot.needleAt(this.platform, this.q);
     const Rrel = mulMM(this.platform.R, transpose(this.robot.homePlatform.R));
     const rpy = toRPY(Rrel).map((a) => a / DEG);
     return { x: nb.tip[0], y: nb.tip[1], z: nb.tip[2], roll: rpy[0], pitch: rpy[1], yaw: rpy[2] };
@@ -636,9 +655,8 @@ class App {
   /** Inverse kinematics for a needle-tip pose in the base frame; applies it if feasible. */
   commandTipPose(tip, R, fromCartesian = false) {
     if (this.motion) this.motion.cancel();
-    const d = this.q[6];
-    const platform = this.robot.platformFromTip(tip, R, d);
-    const ik = this.robot.ikPlatform(platform, d);
+    const platform = this.robot.poseForTip(tip, R, this.q);
+    const ik = this.robot.inverse(platform, this.q);
     const st = $('ikStatus');
     if (!ik.ok) {
       st.innerHTML = `<span class="bad">Unreachable:</span> ${describeViolations(ik.violations, this.robot)}`;
@@ -649,13 +667,15 @@ class App {
     let q = ik.q;
     if ($('quantize').checked) q = this.robot.quantize(q);
     this.applyJoints(q, { fromCartesian });
+    // With fewer than six actuators the robot fixes some of the pose itself (Sunram 2: the roll).
+    if (fromCartesian && this.robot.legCount < 6) this.syncCartesianUI();
     st.innerHTML = `<span class="ok">Reachable</span> · joint margin ${(ik.margin * 100).toFixed(0)}%`;
     setStatus('IK solution applied.');
     return true;
   }
 
   updateReadouts() {
-    const nb = this.robot.needleInBase(this.platform, this.q[6]);
+    const nb = this.robot.needleAt(this.platform, this.q);
     const p = this.platform;
     const rpy = toRPY(mulMM(p.R, transpose(this.robot.homePlatform.R))).map((a) => a / DEG);
     const ik = this.lastIK;
@@ -666,7 +686,7 @@ class App {
       `Needle dir (base)   ${fmtV(nb.dir, 3)}`,
     ];
     if (this.state.volume) lines.push(`Needle tip (LPS)    ${fmtV(this.state.needle.tip)} mm`);
-    lines.push(`Leg lengths ${this.q.slice(0, 6).map((v) => fmt(v, 1)).join(' ')}`,
+    lines.push(`Leg lengths ${this.q.slice(0, this.robot.legCount).map((v) => fmt(v, 1)).join(' ')}`,
       `Joint margin ${(ik.margin * 100).toFixed(0)}%  ${ik.ok ? 'OK' : 'LIMIT VIOLATED'}`);
     $('fkReadout').textContent = lines.join('\n');
     $('cartReadout').textContent = lines.join('\n');
@@ -717,7 +737,7 @@ class App {
     const g = this.activeGimbal;
     if (g === 'base') setObjectPose(this.handles.base, this.robotWorld);
     if (g === 'tip') {
-      const nb = this.robot.needleInBase(this.platform, this.q[6]);
+      const nb = this.robot.needleAt(this.platform, this.q);
       setObjectPose(this.handles.tip, composePose(this.robotWorld, { p: nb.tip, R: this.platform.R }));
     }
     if (g === 'volume' && this.state.volume) {
@@ -930,7 +950,8 @@ class App {
       </div>`).join('')
       + `<h3>Explore</h3>
       <div class="guide-step"><div class="title">Switch robot</div>
-        <div class="row"><select data-role="robot">${ROBOTS.map((r) => `<option value="${r.id}" ${r.id === this.robot.cfg.id ? 'selected' : ''} ${r.create ? '' : 'disabled'}>${r.name}${r.create ? '' : ' (coming)'}</option>`).join('')}</select></div></div>
+        <div class="row"><select data-role="robot">${ROBOTS.map((r) => `<option value="${r.id}" ${r.id === this.robot.cfg.id ? 'selected' : ''} ${r.create ? '' : 'disabled'}>${r.name}${r.create ? '' : ' (coming)'}</option>`).join('')}</select></div>
+        ${(this.robot.cfg.links || []).map((l) => `<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></p>`).join('')}</div>
       <div class="guide-step"><div class="title">Move the robot</div>
         <p>Use the buttons on the robot in the 3D view, or here:</p>
         <div class="row"><button data-action="pop:joints">Joint control</button><button data-action="gimbal:tip" class="${this.activeGimbal === 'tip' ? 'active' : ''}">End-effector gimbal</button></div></div>`;
@@ -1001,13 +1022,14 @@ class App {
     const dirB = mulMV(toBase.R, dirW);
     const depth = $('depthMode').value === 'fixed' ? Number($('depthValue').value) : null;
     const res = this.robot.planNeedle(applyPose(toBase, tipGoalW), dirB, { depth });
-    const q = $('quantize').checked ? this.robot.quantize(res.q) : res.q;
+    const quant = (v) => ($('quantize').checked ? this.robot.quantize(v) : v);
+    const q = quant(res.q);
     const fq = this.robot.fk(q, res.platform);
-    const nb = this.robot.needleInBase(fq.platform, q[6]);
+    const nb = this.robot.needleAt(fq.platform, q);
     const tipW = applyPose(base, nb.tip);
     const dirWa = mulMV(base.R, nb.dir);
     const lineErr = HexapodNeedleRobot.pointLineDistance(tipGoalW, tipW, dirWa);
-    s.plan = { ...res, q, target: s.target, tipGoal: tipGoalW, dir: dirW, preFire, predictedTipError: dist(tipW, tipGoalW), predictedLineError: lineErr };
+    s.plan = { ...res, q, qRetracted: quant(res.qRetracted), insertPath: res.insertPath.map(quant), target: s.target, tipGoal: tipGoalW, dir: dirW, preFire, predictedTipError: dist(tipW, tipGoalW), predictedLineError: lineErr };
     const info = $('planInfo');
     if (res.ok) {
       info.innerHTML = `<span class="ok">Feasible.</span> Insertion ${fmt(res.depth)} mm, roll ${fmt(res.roll / DEG, 0)}°, joint margin ${(res.margin * 100).toFixed(0)}%.<br>`
@@ -1030,6 +1052,7 @@ class App {
     s.core = null;
     s.fire = 0;
     this.procStage = 0;
+    this.inserted = false;
     if (this.visual) this.visual.setFire(0, false);
     this.updateNeedleWorld();
     $('planInfo').innerHTML = '';
@@ -1045,7 +1068,7 @@ class App {
     $('alignBtn').disabled = !ok;
     $('insertBtn').disabled = !ok || st < 1;
     $('fireBtn').disabled = !ok || st < 2 || st >= 3;
-    $('retractBtn').disabled = this.busy || (this.q?.[6] <= this.robot?.needle.min + 1e-6 && !this.state.fire);
+    $('retractBtn').disabled = this.busy || !this.inserted;
     $('runAllBtn').disabled = !ok;
     ['alignBtn', 'insertBtn', 'fireBtn', 'retractBtn'].forEach((id, i) => {
       $(id).classList.toggle('done', st > i);
@@ -1062,9 +1085,8 @@ class App {
     const p = this.state.plan;
     if (!p?.ok) return;
     await this.runStep('align', async () => {
-      if (this.q[6] > this.robot.needle.min + 1e-6 || this.state.fire) await this.retract(true);
-      const goal = [...p.q.slice(0, 6), this.robot.needle.min];
-      if (!(await this.moveJoints(goal, { label: 'Aligning needle' }))) return;
+      if (this.inserted || this.state.fire) await this.retract(true);
+      if (!(await this.moveJoints(p.qRetracted, { label: 'Aligning needle' }))) return;
       const nw = this.state.needle;
       const err = HexapodNeedleRobot.pointLineDistance(p.target, nw.tip, nw.dir);
       this.procStage = 1;
@@ -1077,11 +1099,12 @@ class App {
     const p = this.state.plan;
     if (!p?.ok) return;
     await this.runStep('insert', async () => {
-      const goal = [...this.q.slice(0, 6), p.q[6]];
-      if (!(await this.moveJoints(goal, { label: 'Inserting needle' }))) return;
+      // Follow the planned straight-line path (for robots without an insertion joint all racks move).
+      if (!(await this.moveJoints(p.insertPath, { label: 'Inserting needle' }))) return;
+      this.inserted = true;
       this.procStage = 2;
       const nw = this.state.needle;
-      $('procInfo').innerHTML = `Inserted to ${fmt(this.q[6])} mm. Tip is ${fmt(dist(nw.tip, p.tipGoal), 2)} mm from the planned pre-fire position.`;
+      $('procInfo').innerHTML = `Inserted ${fmt(p.depth)} mm. Tip is ${fmt(dist(nw.tip, p.tipGoal), 2)} mm from the planned pre-fire position.`;
       setStatus(p.preFire > 0 ? 'Needle in pre-fire position. Next: Fire biopsy.' : 'Needle tip at target. Next: Fire biopsy.');
     });
   }
@@ -1138,8 +1161,11 @@ class App {
   async retract(internal = false) {
     const run = async () => {
       // The fired needle is withdrawn with the carriage; the gun is re-cocked afterwards.
-      const goal = [...this.q.slice(0, 6), this.robot.needle.min];
-      await this.moveJoints(goal, { label: 'Retracting needle' });
+      // Back along the insertion path when one was followed; otherwise only retract the insertion joint.
+      const p = this.state.plan;
+      const path = this.inserted && p ? [...p.insertPath].reverse() : [this.robot.retracted(this.q)];
+      await this.moveJoints(path, { label: 'Retracting needle' });
+      this.inserted = false;
       this.state.fire = 0;
       this.visual.setFire(0, false);
       this.updateNeedleWorld();
