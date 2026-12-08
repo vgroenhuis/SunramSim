@@ -1,17 +1,22 @@
-// Sunram 5: MRI-compatible 4-DOF serial biopsy robot, the successor of Sunram 4. Its cart runs on a
-// curved rail around the vertical axis through the breast holder, so the first joint swings the
-// robot around the breast instead of sliding it sideways:
-//   joint 1 (revolute) swing of the cart along the curved base rail (about the vertical z axis),
-//   joint 2 (revolute) lifter, about an axis along the cart's y, driven along a curved rack,
-//   joint 3 (revolute) platform, about a parallel axis on the lifter 62 mm further on,
-//   joint 4 (linear)   needle holder sliding along the platform: needle insertion.
-// The needle runs 25 mm beside the swing axis, so it passes the breast's centre line at that offset.
+// Sunram 5: MRI-compatible 5-DOF serial biopsy robot, the successor of Sunram 4. Its cart motor runs
+// on a curved rail around the vertical axis through the breast holder, so the first joint swings the
+// robot around the breast; the cart itself slides sideways on that motor:
+//   joint 1 (revolute) swing of the cart motor along the curved base rail (about the vertical z axis),
+//   joint 2 (linear)   slide of the cart along the cart motor's y (a straight rack on the cart),
+//   joint 3 (revolute) lifter, about an axis along the cart's y, driven along a curved rack,
+//   joint 4 (revolute) platform, about a parallel axis on the lifter 62 mm further on,
+//   joint 5 (linear)   needle holder sliding along the platform: needle insertion.
+// With the slide, the needle's horizontal direction is free: the swing sets it and the slide puts
+// the needle line through the target.
+//
+// Joint ranges: each motor may run until its centre reaches the end of its rack (so at least half
+// of the motor still engages the rack), unless parts collide first (see README).
 //
 // Robot base frame (mm): origin on the floor on the swing axis (the centre of the breast holder),
 // +z up, +x along the needle at zero swing and pitch. Geometry from the SolidWorks model
 // (Sunram5.STEP), in which the lifter and platform are at zero and the cart has swung 1.42°.
 // The inner and outer needles are Sunram 7's, placed in the outer base as in Sunram 7's gun.
-// PROVISIONAL: lifter range, insertion range, gun strokes, motor step sizes and frequency.
+// PROVISIONAL: gun strokes, motor step sizes and frequency.
 
 import { DEG } from '../core/la.js';
 import { SerialNeedleRobot } from './serialRobot.js';
@@ -26,29 +31,36 @@ export const sunram5Config = {
   id: 'sunram5',
   name: 'Sunram 5',
   year: 2019,
-  description: '4-DOF serial robot: a cart swinging on a curved rail around the breast, two revolute joints driven along curved racks, and needle insertion.',
+  description: '5-DOF serial robot: a cart swinging on a curved rail around the breast and sliding sideways on it, two revolute joints driven along curved racks, and needle insertion.',
   provisional: true,
-  provisionalNote: 'Geometry, the swing range and the platform range are from the CAD model (needles from Sunram 7); the lifter range, insertion range, gun strokes and motor parameters are estimates.',
+  provisionalNote: 'Geometry and joint ranges are from the CAD model (needles from Sunram 7); the gun strokes and motor parameters are estimates.',
   joint1: 'azimuth',
+  slide: true,
   // Joint axes at zero joint values (lines along y through these x-z points).
   axis1: [-292.02, 0, 25.2],
   axis2: [-230.02, 0, 25.2],
   needle: {
     origin: [-82.29, -25, 49.2], // inner needle tip in the platform frame at zero insertion
     dir: [1, 0, 0],
-    min: 0,
-    max: 40,
+    min: -13,
+    max: 18.2,
   },
   joints: [
-    // Swing: the cart motor reaches the ends of the ±29.7° rail (rack pitch 0.25 mm at r = 260 mm).
-    { name: 'Swing', unit: '°', min: -21.6, max: 22.1, step: 0.25 / 260 / DEG },
-    { name: 'Lifter', unit: '°', min: 0, max: 45, step: 0.25 / 62 / DEG },
-    // Platform: its guide channel reaches the ends of the lifter's curved rack.
-    { name: 'Platform', unit: '°', min: -46.4, max: -0.2, step: 0.25 / 62 / DEG },
-    { name: 'Insertion', unit: 'mm', min: 0, max: 40, step: 0.25 },
+    // Swing: the cart motor's centre reaches the ends of the ±23.0° rack on the base (r = 260 mm).
+    { name: 'Swing', unit: '°', min: -23.3, max: 22.8, step: 0.25 / 260 / DEG },
+    // Slide: the cart motor's centre reaches the ends of the cart's 68 mm straight rack.
+    { name: 'Slide', unit: 'mm', min: -34.3, max: 33.5, step: 0.25 },
+    // Lifter: at 0° the lifter's rack meets the cart's rack at the top of the arch; at 57° the
+    // lifter motor's centre reaches the end of the cart's curved rack.
+    { name: 'Lifter', unit: '°', min: 0, max: 57, step: 0.25 / 62 / DEG },
+    // Platform: it collides with the lifter beyond these angles (its rack would allow -60° to 14°).
+    { name: 'Platform', unit: '°', min: -43, max: 0, step: 0.25 / 62 / DEG },
+    // Insertion: the rack's front end stops against the needle motor at 18.2 mm; backwards, the
+    // motor's centre reaches the rear end of the rack.
+    { name: 'Insertion', unit: 'mm', min: -13, max: 18.2, step: 0.25 },
   ],
-  home: [0, 22.5, -22.5, 0],
-  insertionTravel: 40,
+  home: [0, 0, 22.5, -22.5, 0],
+  insertionTravel: 31,
   motors: { stepFrequency: 8 },
   // Two-stage pneumatic gun with Sunram 7's needles: the inner needle (18 mm sample notch, 6 mm
   // behind its tip) shoots forward by `throw`, then the outer needle advances by `outerThrow`.
@@ -61,6 +73,7 @@ export const sunram5Config = {
     // Frosted and clear printed parts, blue needle bases, light needle.
     parts: [
       { file: 'base', body: 'base', style: CLEAR },
+      { file: 'cartMotor', body: 'cartMotor', style: RESIN },
       { file: 'cart', body: 'cart', style: RESIN },
       { file: 'lifter', body: 'lifter', style: FROSTED },
       { file: 'platform', body: 'platform', style: RESIN },

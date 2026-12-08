@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the Sunram 5 CAD model (SolidWorks STEP export, "Sunram5.STEP") as per-body STL meshes
 for the simulator, in the zero-joint body frames of SerialNeedleRobot.bodyPoses
-(js/robots/serialRobot.js): base, cart, lifter, platform, holder (with the blue needle bases).
+(js/robots/serialRobot.js): base, cart motor (on the curved rail), cart (slides sideways on it), lifter, platform, holder (with the blue needle bases).
 The needles are Sunram 7's, written by tools/export_sunram67_meshes.py. Pistons and seals inside the motors are left out.
 
 Requires the OpenCascade Python bindings:  pip install "cadquery-ocp<7.9" numpy
@@ -87,10 +87,10 @@ def T(R,p): M=np.eye(4); M[:3,:3]=R; M[:3,3]=p; return M
 def about(Pt,R): return T(np.eye(3),Pt)@T(R,np.zeros(3))@T(np.eye(3),-Pt)
 def poses(j1,t1,t2,d):
     cart=T(Rz(j1),[0,0,0]); lifter=cart@about(A,Ry_up(t1)); platform=lifter@about(B0,Ry_up(t2)); holder=platform@T(np.eye(3),[d,0,0])
-    return dict(cart=cart,lifter=lifter,platform=platform,holder=holder,base=np.eye(4))
+    return dict(cartMotor=cart,cart=cart,lifter=lifter,platform=platform,holder=holder,base=np.eye(4))
 P=poses(PSI,0,0,0)
 print('azimuth of the CAD pose %.4f deg'%PSI)
-owner={'RobotBase':'base','DummyCart':'cart','DummyCartMotor':'cart','DummyLifter':'lifter','DummyPlatform':'platform','DummyNeedleMotor':'platform',
+owner={'RobotBase':'base','DummyCart':'cart','DummyCartMotor':'cartMotor','DummyLifter':'lifter','DummyPlatform':'platform','DummyNeedleMotor':'platform',
        'DummyNeedleHolder':'holder','S5InnerBase':'holder','S5OuterBase':'holder'}
 fileof={'S5InnerBase':'needleBases','S5OuterBase':'needleBases'}
 def tris(shape, loc, defl, angd=0.5):
