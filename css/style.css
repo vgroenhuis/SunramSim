@@ -45,6 +45,7 @@ h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color:
 .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
 .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; white-space: pre; background: var(--panel2); border-radius: 5px; padding: 8px; margin-top: 10px; overflow-x: auto; }
 .hidden { display: none !important; }
+a { color: var(--accent); }
 .drop-zone { border: 1px dashed var(--border); border-radius: 6px; padding: 10px; text-align: center; color: var(--muted); margin: 6px 0; }
 .drop-zone.over { border-color: var(--accent); color: var(--text); }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
