@@ -10,11 +10,11 @@
 // is symmetric about the x-z plane; joint positions are rounded to the values the model shows.
 // PROVISIONAL: stroke limits, ball-joint angle limits, motor step size/frequency, biopsy needle.
 
+import { NEEDLE_STYLE } from './styles.js';
 import { I3 } from '../core/la.js';
 import { FiveRackRobot } from './fiveRackRobot.js';
 
 const RESIN = { color: 0xe8d9a2, roughness: 0.35 };
-const STEEL = { color: 0x9aa0a6, metalness: 0.7, roughness: 0.3 };
 
 export const sunram2Config = {
   id: 'sunram2',
@@ -73,7 +73,7 @@ export const sunram2Config = {
       ...[1, 2, 3, 4, 5].map((k) => ({ file: `rack${k}`, body: `rack${k}`, style: { color: 0xfbfbf7 } })),
       ...[1, 2, 3, 4].map((k) => ({ file: `ring${k}`, body: `rack${k}`, style: RESIN })),
       { file: 'holder', body: 'holder', style: RESIN },
-      { file: 'needle', body: 'needle', style: STEEL },
+      { file: 'needle', body: 'needle', style: NEEDLE_STYLE },
     ],
     basePlateRadius: 90,   // used to frame the camera
     footHeight: 0,

@@ -19,7 +19,9 @@ Buttons in the 3D view control objects directly:
 - **Enable gimbal** and **View settings** (at the scan): move and rotate the scan, and adjust
   brightness, contrast and slice positions. The full settings stay in the MRI scan panel.
 
-All robot parts are drawn opaque, even those that are clear or translucent on the real robots; tick **Semi-transparent robot** (Robot panel) to see through the whole robot.
+The chosen robot and the display, motion and biopsy options are remembered in the browser, so a reload brings them back; **Reset to default** (top bar) forgets them.
+
+All robot parts are drawn opaque, even those that are clear or translucent on the real robots; tick **Semi-transparent robot** (Robot panel) to see through the whole robot. Curved CAD surfaces are shaded smoothly (normals are averaged except across edges sharper than 30°), and needles are drawn light so they stand out against the dark background.
 
 With a mouse a gimbal shows its move arrows and rotation rings together; on touch screens it shows
 one at a time, with a button to switch. Esc turns the gimbal off.

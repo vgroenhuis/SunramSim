@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { smoothNormals } from './meshUtils.js';
 import { poseToMatrix4Array } from '../core/la.js';
 
 const ERROR_GLOW = 0x7a1010;
@@ -17,7 +18,7 @@ function setPose(obj, T) {
 }
 
 /**
- * Material from a part's style: { color, metalness?, roughness?, below?: { z, color } }. Parts are
+ * Material from a part's style: { color, metalness?, roughness?, emissive?, below?: { z, color } }. Parts are
  * opaque; the app makes the whole robot see-through on request.
  * `below` paints the part in a second colour where its local z is under the given height.
  */
@@ -26,6 +27,7 @@ function makeMaterial(style) {
     color: style.color,
     roughness: style.roughness ?? 0.55,
     metalness: style.metalness ?? 0.02,
+    emissive: style.emissive ?? 0x000000,
   });
   if (style.below) {
     const { z, color } = style.below;
@@ -67,6 +69,7 @@ export class MeshRobotVisual {
     this.legMaterials = Array.from({ length: robot.joints.length }, () => []);
     this.parts = v.parts.map((part) => {
       const material = makeMaterial(part.style);
+      material.userData.emissive0 = material.emissive.getHex();
       const leg = /(?:motor|rack|ring)(\d)$/.exec(part.file);
       if (leg) this.legMaterials[Number(leg[1]) - 1].push(material);
       return { ...part, material };
@@ -99,8 +102,7 @@ export class MeshRobotVisual {
     const loader = new STLLoader();
     await Promise.all(this.parts.map(async (part) => {
       try {
-        const geom = await loader.loadAsync(`${dir}${part.file}.stl`);
-        geom.computeVertexNormals();
+        const geom = smoothNormals(await loader.loadAsync(`${dir}${part.file}.stl`));
         this.groups[part.body].add(new THREE.Mesh(geom, part.material));
       } catch (e) {
         console.warn(`${this.robot.cfg.name} mesh ${part.file} not loaded`, e);
@@ -112,7 +114,7 @@ export class MeshRobotVisual {
   update(state) {
     for (const [name, T] of Object.entries(this.robot.bodyPoses(state.platform, state.q))) setPose(this.groups[name], T);
     const bad = new Set((state.violations || []).map((v) => v.leg));
-    this.legMaterials.forEach((mats, k) => mats.forEach((m) => m.emissive.setHex(bad.has(k) ? ERROR_GLOW : 0x000000)));
+    this.legMaterials.forEach((mats, k) => mats.forEach((m) => m.emissive.setHex(bad.has(k) ? ERROR_GLOW : m.userData.emissive0)));
   }
 
   /** Biopsy firing: the needle advances by `offset` mm in the holder. */
