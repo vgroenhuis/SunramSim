@@ -5,6 +5,7 @@ A browser-based simulator for the Sunram family of MRI-guided biopsy robots. It 
 - **Sunram 1**: a 7-DOF robot made of a pneumatic hexapod plus a needle-insertion stage.
 - **Sunram 2**: a 5-DOF parallel robot. Five racks, driven by linear stepper motors housed in balls in the base, carry the needle holder. Videos: [latest version](https://utwente.yuja.com/V/Video?v=714565&node=3442442&a=36043757), [earlier version with a different needle holder](https://utwente.yuja.com/V/Video?v=714564&node=3442432&a=89843536).
 - **Sunram 3**: the successor of Sunram 2, with universal joints instead of ball joints in the base.
+- **Sunram 4**: a 4-DOF serial robot: a cart on a rail, two revolute joints driven along curved racks, and needle insertion.
 
 The app opens with just the robot and a **Get started** panel that walks you through a biopsy:
 add an MRI scan, choose a target, position the robot, plan the needle path and perform the biopsy.
@@ -116,6 +117,26 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - Motor step size and step rate.
 - Biopsy needle throw and notch dimensions.
 
+## Sunram 4 geometry: status
+
+`js/robots/sunram4.js` holds the parameters and kinematics, taken from the SolidWorks model (`Stormram4.STEP`).
+
+- **Joint 1 (linear):** a cart slides along the base rail (robot y), from −84 to 82 mm.
+- **Joint 2 (revolute):** a lifter turns about an axis along y on the cart, from 0.4° to 42.9°.
+- **Joint 3 (revolute):** the platform turns about a parallel axis on the lifter, 50 mm further on, from −43.0° to −0.4°.
+- **Joint 4 (linear):** the needle holder slides along the platform. This is the insertion.
+- **Revolute ranges:** each motor's guide channel (about 37.5° long) reaches the end of its 80° curved rack at these limits.
+- **What the needle can do:** it always stays perpendicular to the rail. The cart sets its sideways position, the two revolute joints set its height and pitch (up to about ±42.5°), and joint 4 inserts it.
+- **Home pose:** needle horizontal and centred over the rail, both revolute joints mid-range.
+- **Tip solver:** given a tip position and pitch, the joints follow in closed form (two solutions; the reachable one closest to the current joints is used). Yaw and roll cannot be changed.
+- **Check against the CAD model:** forward kinematics from the STEP pose's joint values reproduces the model's needle tip within 0.05 mm, at the same pitch.
+- **Display:** CAD meshes in `models/sunram4/` (clear amber resin parts, clear acrylic rail and racks, steel needle). `tools/export_sunram4_meshes.py` regenerates them from the STEP file.
+
+**Still estimates:**
+- Insertion range: 0–75 mm.
+- Motor step sizes and step rate.
+- Biopsy needle throw and notch dimensions.
+
 ### CAD meshes
 
 Export each part as STL or GLB, in **mm**, in the **CAD assembly frame at the home configuration**. Use one file per body: `base`, `platform`, `motor1…6`, `rack1…6`, `needle` (the insertion carriage with the gun and needle).
@@ -135,12 +156,14 @@ js/robots/sunram1.js       Sunram 1 parameters (sources documented in the file)
 js/robots/sunram1BasePlate.js base plate outline and holes, generated from the CorelDRAW file
 tools/cdr_contours.py      CorelDRAW (.cdr) drawing → contours in mm
 js/robots/fiveRackRobot.js five-rack kinematics (Sunram 2 and 3): hinge/universal rack-5 condition, straight-line insertion
-js/robots/fiveRackVisual.js five-rack rendering from CAD meshes (models/sunram2/, models/sunram3/)
+js/robots/meshRobotVisual.js rendering from CAD meshes (models/sunram2/, sunram3/, sunram4/)
 js/robots/sunram2.js       Sunram 2 parameters
 js/robots/sunram3.js       Sunram 3 parameters
+js/robots/sunram4.js       Sunram 4 parameters and serial kinematics
 tools/export_sunram2_meshes.py  Sunram 2 STEP model → per-body STL meshes
 tools/export_sunram3_meshes.py  Sunram 3 STEP model → per-body STL meshes
-js/robots/registry.js      list of robots (Sunram 4, 5 and 7 are placeholders)
+tools/export_sunram4_meshes.py  Sunram 4 STEP model → per-body STL meshes
+js/robots/registry.js      list of robots (Sunram 5 and 7 are placeholders)
 js/imaging/                volume model, DICOM loader, synthetic phantom
 js/ui/sliceViews.js        2D reformatted views with overlays
 js/ui/gimbal.js            combined move/rotate manipulator

@@ -30,7 +30,7 @@ function setStatus(msg, bad = false) {
 }
 
 function describeViolations(vs, robot) {
-  const names = { 'length-min': 'leg too short', 'length-max': 'leg too long', 'base-joint-angle': 'base ball joint at limit', 'platform-joint-angle': 'platform ball joint at limit', 'insertion-range': 'insertion out of range', 'base-joint-tilt': 'base carrier at its tilt limit', 'base-joint-lateral': 'base joint at its swing limit', hinge: 'hinge cannot follow' };
+  const names = { 'length-min': 'leg too short', 'length-max': 'leg too long', 'base-joint-angle': 'base ball joint at limit', 'platform-joint-angle': 'platform ball joint at limit', 'insertion-range': 'insertion out of range', 'base-joint-tilt': 'base carrier at its tilt limit', 'base-joint-lateral': 'base joint at its swing limit', hinge: 'hinge cannot follow', 'joint-min': 'at its lower limit', 'joint-max': 'at its upper limit', orientation: 'cannot yaw or roll the needle', unreachable: 'pose out of reach', direction: 'needle must stay perpendicular to the rail' };
   return vs.map((v) => `${robot.joints[v.leg].name}: ${names[v.type] || v.type}`).filter((s, i, a) => a.indexOf(s) === i).join('; ');
 }
 
@@ -580,7 +580,7 @@ class App {
         if ($('quantize').checked) q[i] = this.robot.quantize(q)[i];
         this.applyJoints(q);
         const ik = this.lastIK;
-        setStatus(ik.ok ? `${j.name} = ${fmt(q[i], 2)} mm` : `Joint limits violated: ${describeViolations(ik.violations, this.robot)}`, !ik.ok);
+        setStatus(ik.ok ? `${j.name} = ${fmt(q[i], 2)} ${j.unit}` : `Joint limits violated: ${describeViolations(ik.violations, this.robot)}`, !ik.ok);
       };
       range.addEventListener('input', () => set(range.value));
       numIn.addEventListener('change', () => set(numIn.value));
@@ -655,8 +655,8 @@ class App {
   /** Inverse kinematics for a needle-tip pose in the base frame; applies it if feasible. */
   commandTipPose(tip, R, fromCartesian = false) {
     if (this.motion) this.motion.cancel();
-    const platform = this.robot.poseForTip(tip, R, this.q);
-    const ik = this.robot.inverse(platform, this.q);
+    // Robots with fewer degrees of freedom solve the tip pose themselves (Sunram 4: incl. insertion).
+    const ik = this.robot.ikTip ? this.robot.ikTip(tip, R, this.q) : this.robot.inverse(this.robot.poseForTip(tip, R, this.q), this.q);
     const st = $('ikStatus');
     if (!ik.ok) {
       st.innerHTML = `<span class="bad">Unreachable:</span> ${describeViolations(ik.violations, this.robot)}`;
@@ -686,7 +686,7 @@ class App {
       `Needle dir (base)   ${fmtV(nb.dir, 3)}`,
     ];
     if (this.state.volume) lines.push(`Needle tip (LPS)    ${fmtV(this.state.needle.tip)} mm`);
-    lines.push(`Leg lengths ${this.q.slice(0, this.robot.legCount).map((v) => fmt(v, 1)).join(' ')}`,
+    lines.push(`Joints ${this.q.map((v, i) => `${fmt(v, 1)}${this.robot.joints[i].unit === '°' ? '°' : ''}`).join(' ')}`,
       `Joint margin ${(ik.margin * 100).toFixed(0)}%  ${ik.ok ? 'OK' : 'LIMIT VIOLATED'}`);
     $('fkReadout').textContent = lines.join('\n');
     $('cartReadout').textContent = lines.join('\n');
