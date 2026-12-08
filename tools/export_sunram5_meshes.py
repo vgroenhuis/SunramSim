@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Export the Sunram 5 CAD model (SolidWorks STEP export, "Sunram5.STEP") as per-body STL meshes
 for the simulator, in the zero-joint body frames of SerialNeedleRobot.bodyPoses
-(js/robots/serialRobot.js): base, cart, lifter, platform, holder (with the blue needle bases) and
-a placeholder needle. Pistons and seals inside the motors are left out.
+(js/robots/serialRobot.js): base, cart, lifter, platform, holder (with the blue needle bases).
+The needles are Sunram 7's, written by tools/export_sunram67_meshes.py. Pistons and seals inside the motors are left out.
 
 Requires the OpenCascade Python bindings:  pip install "cadquery-ocp<7.9" numpy
     python3 tools/export_sunram5_meshes.py Sunram5.STEP models/sunram5
@@ -115,22 +115,6 @@ for it in items:
     body=owner[nm]; f=fileof.get(nm,body)
     Tb=to_base(tris(it['shape'],it['loc'],0.3 if nm=='RobotBase' else 0.15).reshape(-1,3))
     Minv=np.linalg.inv(P[body]); bodies.setdefault(f,[]).append((Tb@Minv[:3,:3].T+Minv[:3,3]).reshape(-1,3,3))
-# Placeholder needle (the real needle follows later): a 2.3 mm rod on the axis of the outer base's
-# hole, from the inner base to 60 mm ahead of the holder, ending in a 4 mm point.
-def needle_tris(x0,x1,y,z,r,tipLen,n=20):
-    tr=[]; ang=np.linspace(0,2*np.pi,n+1)
-    ring=lambda x,rr: [np.array([x,y+rr*np.cos(a),z+rr*np.sin(a)]) for a in ang]
-    back,front=ring(x0,r),ring(x1-tipLen,r); apex=np.array([x1,y,z]); cb=np.array([x0,y,z])
-    for i in range(n):
-        tr+= [[back[i],front[i],front[i+1]],[back[i],front[i+1],back[i+1]],[front[i],apex,front[i+1]],[back[i],back[i+1],cb]]
-    return np.array(tr)
-# Measured at azimuth 0 (hole axis x=25, y=39 in the model): the holder frame at zero joints is
-# the base frame, so these base coordinates are already holder-frame coordinates.
-axis_b=to_base(np.array([25.0,39.0,0]))[0]
-x_back=to_base(np.array([0,0,36.4]))[0][0]; x_tip=to_base(np.array([0,0,-52.3-60.0]))[0][0]
-bodies['needle']=[needle_tris(x_back,x_tip,axis_b[1],axis_b[2],1.15,4.0)]
-tip_h=np.array([x_tip,axis_b[1],axis_b[2]])
-print('needle tip in holder frame (zero joints)',tip_h.round(3))
 tot=0
 for b,parts in sorted(bodies.items()):
     Tr=np.concatenate(parts).astype(np.float32)

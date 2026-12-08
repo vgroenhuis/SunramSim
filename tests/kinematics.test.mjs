@@ -21,7 +21,14 @@ test('FK inverts IK over random poses', () => {
     const ik = robot.ikPlatform({ p, R }, 10);
     if (!ik.ok) continue;
     tested++;
-    const fk = robot.fk(ik.q, robot.homePlatform);
+    // Like the app, follow the legs from home in small steps (a hexapod has several platform
+    // poses for the same leg lengths; Newton from far away can land on another one).
+    const home = robot.homeJoints();
+    let guess = robot.homePlatform, fk;
+    for (let k = 1; k <= 8; k++) {
+      fk = robot.fk(ik.q.map((v, i) => home[i] + (v - home[i]) * k / 8), guess);
+      guess = fk.platform;
+    }
     assert.ok(fk.ok);
     assert.ok(dist(fk.platform.p, p) < 1e-6);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) assert.ok(Math.abs(fk.platform.R[i][j] - R[i][j]) < 1e-8);

@@ -64,6 +64,8 @@ export class MeshRobotVisual {
     for (const name of Object.keys(robot.bodyPoses(robot.homePlatform, robot.homeJoints()))) if (name !== 'holder') body(name);
     const holder = body('holder');
     this.needleGroup = body('needle', holder);
+    // Outer needle of a two-stage biopsy gun (moves separately from the inner needle when firing).
+    this.outerGroup = body('outerNeedle', holder);
 
     // Materials per part; leg parts are listed per leg so that a leg at a limit can glow red.
     this.legMaterials = Array.from({ length: robot.joints.length }, () => []);
@@ -117,9 +119,10 @@ export class MeshRobotVisual {
     this.legMaterials.forEach((mats, k) => mats.forEach((m) => m.emissive.setHex(bad.has(k) ? ERROR_GLOW : m.userData.emissive0)));
   }
 
-  /** Biopsy firing: the needle advances by `offset` mm in the holder. */
-  setFire(offset, showNotch) {
+  /** Biopsy firing: the (inner) needle advances by `offset` mm in the holder, the outer needle by `outerOffset`. */
+  setFire(offset, showNotch, outerOffset = offset) {
     this.needleGroup.position.x = offset;
+    this.outerGroup.position.x = outerOffset;
     this.notch.visible = showNotch;
   }
 }
