@@ -8,13 +8,15 @@ import { pitch } from '../js/robots/serialRobot.js';
 
 // Joint values of the CAD poses (from the relative placement of the parts) and the inner needle's
 // bevelled tip read from the models' geometry, converted to the robot base frame. The bevel's point
-// lies about 1 mm off the needle axis, where the simulator's tip is.
+// lies about 1 mm off the needle axis, where the simulator's tip is. The models show the gun's
+// pistons ahead of their cocked places by `cock` mm; the simulator's needle starts cocked.
+// (Sunram 7's platform joint counts the other way round: positive moves its motor up the rack.)
 const cases = [
-  ['Sunram 6', createSunram6, [-12.0576, 15.4850, 15.2568, -15.3333, 10.502], [-202.421, 39.476, 56.729]],
-  ['Sunram 7', createSunram7, [1.9873, -0.9293, 34.3929, -42.1915, -20.727], [-134.997, -19.694, 64.258]],
+  ['Sunram 6', createSunram6, [-12.0576, 15.4850, 15.2568, -15.3333, 10.502], [-202.421, 39.476, 56.729], 20],
+  ['Sunram 7', createSunram7, [1.9873, -0.9293, 34.3929, 42.1915, -20.727], [-134.997, -19.694, 64.258], 8.79],
 ];
 
-for (const [name, create, qCad, tipCad] of cases) {
+for (const [name, create, qCad, tipCad, cock] of cases) {
   const robot = create();
 
   test(`${name}: home is feasible with the needle horizontal`, () => {
@@ -26,7 +28,8 @@ for (const [name, create, qCad, tipCad] of cases) {
   test(`${name}: the CAD pose puts the needle tip where the model has it`, () => {
     assert.ok(robot.check(qCad).ok, JSON.stringify(robot.check(qCad).violations));
     const fk = robot.fk(qCad);
-    assert.ok(dist(fk.tip, tipCad) < 1.05, `tip ${fk.tip} vs ${tipCad}`);
+    const tip = add(fk.tip, fk.dir.map((v) => v * cock));
+    assert.ok(dist(tip, tipCad) < 1.05, `tip ${tip} vs ${tipCad}`);
   });
 
   test(`${name}: tip IK finds swing and turntable for any heading`, () => {
