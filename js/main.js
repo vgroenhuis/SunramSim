@@ -104,7 +104,7 @@ class App {
     this.initViews();
     this.initUI();
     this.initOverlays();
-    this.loadRobot('stormram1');
+    this.loadRobot('sunram1');
     this.frameCamera();
     this.updateGuide();
     this.loop();

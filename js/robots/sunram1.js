@@ -1,4 +1,4 @@
-// Stormram 1: MRI-compatible 7-DOF breast biopsy robot. A hexapod of six pneumatic linear
+// Sunram 1: MRI-compatible 7-DOF breast biopsy robot. A hexapod of six pneumatic linear
 // stepper motors (each pivoting in a ball joint on the base, its rack ending in a ball joint under
 // the platform) plus a seventh stepper on the platform that drives the biopsy needle forward.
 //
@@ -17,7 +17,7 @@
 
 import { DEG, I3, rotZ, mulMV, sub, normalize } from '../core/la.js';
 import { HexapodNeedleRobot } from './hexapodRobot.js';
-import { STORMRAM1_BASE_PLATE } from './stormram1BasePlate.js';
+import { SUNRAM1_BASE_PLATE } from './sunram1BasePlate.js';
 
 const BASE_BALL_Z = 1.0; // base ball centres above the plate top (STEP model; plate is 10 mm there)
 
@@ -43,7 +43,7 @@ const HOME_HEIGHT = 136;
 
 const CUP_TILT = 10; // base cups are tilted 10° from vertical (STEP model)
 
-export const stormram1Config = (() => {
+export const sunram1Config = (() => {
   const R = rotZ(HOME_YAW * DEG);
   const c = PLATFORM_JOINTS.reduce((s, a) => [s[0] + a[0] / 6, s[1] + a[1] / 6, 0], [0, 0, 0]);
   const rc = mulMV(R, c);
@@ -56,8 +56,8 @@ export const stormram1Config = (() => {
     return normalize([Math.sin(t) * Math.cos(az), Math.sin(t) * Math.sin(az), Math.cos(t)]);
   });
   return {
-    id: 'stormram1',
-    name: 'Stormram 1',
+    id: 'sunram1',
+    name: 'Sunram 1',
     year: 2016,
     description: '7-DOF hexapod with needle insertion, actuated by seven pneumatic linear stepper motors.',
     provisional: true,
@@ -94,7 +94,7 @@ export const stormram1Config = (() => {
       notchLength: 18,        // specimen notch length (mm)
     },
     visual: {
-      basePlate: STORMRAM1_BASE_PLATE,
+      basePlate: SUNRAM1_BASE_PLATE,
       basePlateRadius: 133,
       basePlateThickness: 6,
       footHeight: 120,
@@ -122,6 +122,6 @@ export const stormram1Config = (() => {
   };
 })();
 
-export function createStormram1() {
-  return new HexapodNeedleRobot(stormram1Config);
+export function createSunram1() {
+  return new HexapodNeedleRobot(sunram1Config);
 }
