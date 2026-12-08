@@ -13,7 +13,7 @@
 import { I3 } from '../core/la.js';
 import { FiveRackRobot } from './fiveRackRobot.js';
 
-const RESIN = { color: 0xe8d9a2, opacity: 0.88, roughness: 0.35 };
+const RESIN = { color: 0xe8d9a2, roughness: 0.35 };
 const STEEL = { color: 0x9aa0a6, metalness: 0.7, roughness: 0.3 };
 
 export const sunram2Config = {
@@ -66,7 +66,7 @@ export const sunram2Config = {
   visual: {
     meshes: 'models/sunram2/',
     // Colours of the real robot: white stand on a green base, grey ball motors (shown grey to set
-    // them apart from the stand), white nylon racks, translucent amber resin holder and ball rings.
+    // them apart from the stand), white nylon racks, amber resin holder and ball rings.
     parts: [
       { file: 'base', body: 'base', style: { color: 0xf3f0e6, below: { z: 47, color: 0x58c23a } } },
       ...[1, 2, 3, 4, 5].map((k) => ({ file: `motor${k}`, body: `motor${k}`, style: { color: 0x9da2a8, roughness: 0.45 } })),

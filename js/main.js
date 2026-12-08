@@ -423,7 +423,9 @@ class App {
     $('robotDesc').innerHTML = `${esc(robot.cfg.description)}${robot.cfg.provisional ? `<br><span class="warn">${esc(robot.cfg.provisionalNote || 'Geometry is provisional.')}</span>` : ''}${links ? `<br>${links}` : ''}`;
     $('cadBody').innerHTML = this.visual.bodyNames.map((n) => `<option>${n}</option>`).join('');
     $('cadSection').classList.toggle('hidden', !this.visual.bodyNames.length);
-    this.visual.ready?.then(() => this.requestRender());
+    this.applyRobotOpacity();
+    // CAD meshes arrive later; apply the opacity setting to them too.
+    this.visual.ready?.then(() => this.applyRobotOpacity());
     // Joint state first: the slider builders read it.
     this.q = robot.homeJoints();
     this.platform = robot.homePlatform;
@@ -867,6 +869,21 @@ class App {
     this.requestRender();
   }
 
+  /** The robot is opaque; "Semi-transparent robot" makes every part see-through. */
+  applyRobotOpacity() {
+    const ghost = $('robotGhost').checked;
+    this.visual?.root.traverse((o) => {
+      if (!o.material || o.isSprite) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        m.transparent = ghost;
+        m.opacity = ghost ? 0.35 : 1;
+        m.depthWrite = !ghost;
+        m.needsUpdate = true;
+      }
+    });
+    this.requestRender();
+  }
+
   setThreshold(v) {
     this.state.threshold3D = v;
     for (const [id, out] of [['thr3d', 'thr3dOut'], ['pvThr', 'pvThrOut']]) { $(id).value = v; $(out).textContent = v; }
@@ -1246,22 +1263,14 @@ class App {
       try {
         await this.visual.loadCadPart($('cadBody').value, await f.arrayBuffer(), { fileName: f.name });
         this.applyJoints(this.q);
+        this.applyRobotOpacity();
         setStatus(`Loaded ${f.name} as ${$('cadBody').value}.`);
       } catch (err) { setStatus(`CAD load failed: ${err.message}`, true); }
       e.target.value = '';
     };
     $('cadClear').onclick = () => { this.visual.clearCadPart($('cadBody').value); this.requestRender(); };
     $('showRobot').onchange = (e) => { this.robotRoot.visible = e.target.checked; this.requestRender(); };
-    $('robotGhost').onchange = (e) => {
-      this.visual.root.traverse((o) => {
-        if (!o.material || o.isSprite) return;
-        if (o.material.userData.opacity0 === undefined) { o.material.userData.opacity0 = o.material.opacity; o.material.userData.wasTransparent = o.material.transparent; }
-        o.material.transparent = e.target.checked || o.material.userData.wasTransparent;
-        o.material.opacity = e.target.checked ? 0.35 : o.material.userData.opacity0;
-        o.material.depthWrite = !e.target.checked;
-      });
-      this.requestRender();
-    };
+    $('robotGhost').onchange = () => this.applyRobotOpacity();
 
     // Joints panel.
     $('homeBtn').onclick = () => this.runAction('home');

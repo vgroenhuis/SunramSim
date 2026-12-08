@@ -17,7 +17,8 @@ function setPose(obj, T) {
 }
 
 /**
- * Material from a part's style: { color, opacity?, metalness?, roughness?, below?: { z, color } }.
+ * Material from a part's style: { color, metalness?, roughness?, below?: { z, color } }. Parts are
+ * opaque; the app makes the whole robot see-through on request.
  * `below` paints the part in a second colour where its local z is under the given height.
  */
 function makeMaterial(style) {
@@ -25,8 +26,6 @@ function makeMaterial(style) {
     color: style.color,
     roughness: style.roughness ?? 0.55,
     metalness: style.metalness ?? 0.02,
-    transparent: style.opacity != null,
-    opacity: style.opacity ?? 1,
   });
   if (style.below) {
     const { z, color } = style.below;

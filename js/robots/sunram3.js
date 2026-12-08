@@ -16,7 +16,7 @@
 import { I3 } from '../core/la.js';
 import { FiveRackRobot } from './fiveRackRobot.js';
 
-const RESIN = { color: 0xebe5cf, opacity: 0.8, roughness: 0.3 };
+const RESIN = { color: 0xebe5cf, roughness: 0.3 };
 const STEEL = { color: 0x9aa0a6, metalness: 0.7, roughness: 0.3 };
 
 // Estimated universal-joint ranges (deg), centred on the home pose: carriers tilt ±35°, racks
