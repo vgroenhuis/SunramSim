@@ -69,7 +69,7 @@ export class HexapodVisual {
     const cfg = robot.cfg, v = cfg.visual, kin = robot.kin;
     this.root = new THREE.Group();
     this.root.name = `${cfg.name} base frame`;
-    this.materials = { plastic: mat(COLORS.plastic), joint: mat(COLORS.joint, { transparent: true, opacity: 0.85 }) };
+    this.materials = { plastic: mat(COLORS.plastic), joint: mat(COLORS.joint) };
     this.homeDirs = kin.ik(robot.homePlatform).dirs;
     this.bodies = {}; // name -> { group, procedural }
 
@@ -181,7 +181,7 @@ export class HexapodVisual {
     };
     const gunX1 = -freeLen, gunX0 = gunX1 - v.gunLength;
     needle.procedural.add(tri(gunX0 + 15), tri(gunX1 - 25));
-    needle.procedural.add(xCyl(v.gunRadius, gunX0, gunX1 - 40, mat(COLORS.gun, { transparent: true, opacity: 0.85 })));
+    needle.procedural.add(xCyl(v.gunRadius, gunX0, gunX1 - 40, mat(COLORS.gun)));
     needle.procedural.add(xCyl(v.gunRadius * 0.7, gunX1 - 40, gunX1, mat(0xffffff)));
     this.cannula = xCyl(bx.diameter / 2, gunX1, 0, mat(COLORS.needle, { metalness: 0.6, roughness: 0.3 }), 12);
     this.cannulaX0 = gunX1;

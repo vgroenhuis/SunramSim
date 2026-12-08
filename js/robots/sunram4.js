@@ -26,8 +26,8 @@ const compose = (A, B) => ({ p: add(A.p, mulMV(A.R, B.p)), R: mulMM(A.R, B.R) })
 /** Rotation by R about the point `pt`. */
 const about = (pt, R) => ({ p: sub(pt, mulMV(R, pt)), R });
 
-const RESIN = { color: 0xeedc8c, opacity: 0.72, roughness: 0.3 };
-const CLEAR = { color: 0xe6f1f2, opacity: 0.5, roughness: 0.15 };
+const RESIN = { color: 0xeedc8c, roughness: 0.3 };
+const CLEAR = { color: 0xdfeaec, roughness: 0.15 };
 const STEEL = { color: 0x9aa0a6, metalness: 0.7, roughness: 0.3 };
 
 export const sunram4Config = {
