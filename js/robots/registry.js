@@ -20,7 +20,7 @@ export const ROBOTS = [
   { id: 'sunram2', name: 'Sunram 2', kind: 'parallel (5 racks, hinge)', create: () => ({ robot: createSunram2(), Visual: MeshRobotVisual }) },
   { id: 'sunram3', name: 'Sunram 3', kind: 'parallel (5 racks, universal joints)', create: () => ({ robot: createSunram3(), Visual: MeshRobotVisual }) },
   { id: 'sunram4', name: 'Sunram 4', kind: 'serial (2 linear, 2 revolute)', create: () => ({ robot: createSunram4(), Visual: MeshRobotVisual }) },
-  { id: 'sunram5', name: 'Sunram 5', kind: 'serial (curved rail, 2 revolute, insertion)', create: () => ({ robot: createSunram5(), Visual: MeshRobotVisual }) },
+  { id: 'sunram5', name: 'Sunram 5', kind: 'serial (curved rail, slide, 2 revolute, insertion)', create: () => ({ robot: createSunram5(), Visual: MeshRobotVisual }) },
   { id: 'sunram6', name: 'Sunram 6', kind: 'serial (curved rail, turntable, 2 revolute, insertion; prototype)', create: () => ({ robot: createSunram6(), Visual: MeshRobotVisual }) },
   { id: 'sunram7', name: 'Sunram 7', kind: 'serial (curved rail, turntable, 2 revolute, insertion)', create: () => ({ robot: createSunram7(), Visual: MeshRobotVisual }) },
 ];

@@ -1,12 +1,14 @@
-// Serial needle robots with the chain  cart -> [turntable] -> lifter -> platform -> needle insertion
+// Serial needle robots with the chain  cart -> [slide] -> [turntable] -> lifter -> platform -> needle insertion
 // (Sunram 4-7):
 //   cart       'linear':  slides along a straight rail (robot y)                    (Sunram 4)
 //              'azimuth': runs on a curved rail around the vertical z axis          (Sunram 5-7)
+//   slide      optional (cfg.slide): the cart body slides sideways (along the y of the
+//              cart on the rail)                                                    (Sunram 5)
 //   turntable  optional (cfg.turntable): turns about a vertical axis on the cart    (Sunram 6, 7)
 //   lifter     turns about an axis along the cart's y, driven along a curved rack,
 //   platform   turns about a parallel axis on the lifter,
 //   insertion  the needle holder slides along the platform.
-// Joint vector q = [cart, (turntable,) lifter, platform, insertion].
+// Joint vector q = [cart, (slide,) (turntable,) lifter, platform, insertion].
 // The needle stays perpendicular to the cart's y axis; joints 2 and 3 set its height and pitch.
 // Angles are pitch-up positive (rotation about the cart's -y). Body meshes are stored in their
 // zero-joint frames (see tools/export_sunram4_meshes.py and tools/export_sunram5_meshes.py).
@@ -34,8 +36,9 @@ export class SerialNeedleRobot {
     this.joints = cfg.joints;
     this.azimuth = cfg.joint1 === 'azimuth';
     this.turntable = cfg.turntable || null;
-    const t = this.turntable ? 1 : 0;
-    this.ix = { cart: 0, turn: t ? 1 : -1, lift: 1 + t, plat: 2 + t, ins: 3 + t };
+    this.slide = !!cfg.slide;
+    const s = this.slide ? 1 : 0, t = this.turntable ? 1 : 0;
+    this.ix = { cart: 0, slide: s ? 1 : -1, turn: t ? 1 + s : -1, lift: 1 + s + t, plat: 2 + s + t, ins: 3 + s + t };
     this.needle = { ...cfg.needle, dir: normalize(cfg.needle.dir) };
     this.stepFrequency = cfg.motors.stepFrequency;
     this.homePlatform = this.platformPose(cfg.home);
@@ -54,9 +57,15 @@ export class SerialNeedleRobot {
   }
 
   // ---- Forward kinematics -----------------------------------------------------------------------
-  /** Pose of the turntable (or the cart itself when there is none). */
-  turntablePose(q) {
+  /** Pose of the cart body: the cart on the rail, moved by the slide when there is one. */
+  slidePose(q) {
     const cart = this.cartPose(q[0]);
+    return this.slide ? compose(cart, { p: [0, q[this.ix.slide], 0], R: I3() }) : cart;
+  }
+
+  /** Pose of the turntable (or the cart body when there is none). */
+  turntablePose(q) {
+    const cart = this.slidePose(q);
     if (!this.turntable) return cart;
     const [cx, cy] = this.turntable.axis;
     return compose(cart, about([cx, cy, 0], yaw(q[this.ix.turn])));
@@ -65,12 +74,14 @@ export class SerialNeedleRobot {
   bodyPoses(platform, q) {
     q = q || this.cfg.home;
     const { lift, plat: ip, ins } = this.ix;
-    const cart = this.cartPose(q[0]);
     const turn = this.turntablePose(q);
     const lifter = compose(turn, about(this.cfg.axis1, pitch(q[lift])));
     const plat = compose(lifter, about(this.cfg.axis2, pitch(q[ip])));
     const holder = compose(plat, { p: [q[ins], 0, 0], R: I3() });
-    return this.turntable ? { cart, turntable: turn, lifter, platform: plat, holder } : { cart, lifter, platform: plat, holder };
+    const poses = { cart: this.slidePose(q), lifter, platform: plat, holder };
+    if (this.slide) poses.cartMotor = this.cartPose(q[0]);
+    if (this.turntable) poses.turntable = turn;
+    return poses;
   }
 
   platformPose(q) { return this.bodyPoses(null, q).platform; }
@@ -108,7 +119,8 @@ export class SerialNeedleRobot {
   /**
    * Joints that put the needle tip at `tip` with the needle along R's x axis. With a turntable the
    * needle's heading is free: the cart's swing is searched so that the needle line passes the tip,
-   * and the turntable takes the rest of the heading. Without one, only the pitch is free: on a
+   * and the turntable takes the rest of the heading. With a slide the heading is free too: the swing
+   * sets it and the slide shifts the needle line sideways onto the tip. Otherwise only the pitch is free: on a
    * linear rail the heading is fixed (another heading is reported as unreachable), on a curved rail
    * the swing turns the cart until the needle line passes the tip. For lifter, platform and
    * insertion there are up to two solutions; the reachable one closest to the current joints is used.
@@ -127,7 +139,11 @@ export class SerialNeedleRobot {
       const T = this.turntablePose(this.withJ12(j1, j2));
       return mulMV(transpose(T.R), sub(tip, T.p))[1] - o[1];
     };
-    if (this.turntable) {
+    if (this.slide && this.azimuth) {
+      // Cart yaw = heading; the slide is the needle line's sideways offset from the tip.
+      const a = wrap(heading);
+      settings.push([a, sideways(a, 0)]);
+    } else if (this.turntable) {
       // Turntable yaw = heading - swing; scan the swing range for sign changes, then bisect.
       const lo = this.joints[0].min - 5, hi = this.joints[0].max + 5;
       const f = (a) => sideways(a, wrap(heading - a));
@@ -181,11 +197,12 @@ export class SerialNeedleRobot {
     return { ...sols[0], platform: this.platformPose(sols[0].q) };
   }
 
-  /** A joint vector with the given cart (and turntable) values and zeros elsewhere. */
+  /** A joint vector with the given cart and slide-or-turntable values and zeros elsewhere. */
   withJ12(j1, j2 = 0) {
     const q = this.joints.map(() => 0);
     q[0] = j1;
-    if (this.turntable) q[this.ix.turn] = j2;
+    if (this.slide) q[this.ix.slide] = j2;
+    else if (this.turntable) q[this.ix.turn] = j2;
     return q;
   }
 

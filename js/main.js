@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 
 // Settings remembered in this browser (localStorage), besides the chosen robot.
 const SETTINGS_KEY = 'sunramsim.settings';
+const DEFAULT_ROBOT = 'sunram7'; // shown on a first visit and after "Reset to default"
 const SETTING_FIELDS = [
   'showRobot', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
   'dirMode', 'azimuth', 'elevation', 'targetAt', 'depthMode', 'depthValue',
@@ -97,7 +98,8 @@ class App {
       needle: null,
       core: null,
       roomUp: [0, 1, 0],
-      fire: 0,
+      fire: 0,      // biopsy gun: inner needle (or the whole needle) advance, mm
+      fireOuter: 0, // two-stage gun: outer needle advance, mm
     };
     this.robotWorld = { p: [0, 0, 0], R: I3() };
     this.volumePose = { p: [0, 0, 0], R: I3() };
@@ -113,7 +115,7 @@ class App {
     this.initOverlays();
     // Restore the settings of the previous visit (robot, display and procedure options).
     const saved = this.loadSettings();
-    this.loadRobot(ROBOTS.some((r) => r.id === saved.robot && r.create) ? saved.robot : 'sunram1');
+    this.loadRobot(ROBOTS.some((r) => r.id === saved.robot && r.create) ? saved.robot : DEFAULT_ROBOT);
     this.applySettings(saved);
     this.frameCamera();
     this.updateGuide();
@@ -480,6 +482,7 @@ class App {
     this.platform = robot.homePlatform;
     this.lastIK = null;
     this.jointRowSets = [];
+    this.gunRowSets = [];
     this.buildJointUI($('jointSliders'));
     if (this.jointPop) this.buildJointUI(this.jointPop.querySelector('.pop-joints'));
     this.buildCartesianUI();
@@ -639,7 +642,86 @@ class App {
       return { row, range, numIn, steps: row.querySelector('.steps') };
     });
     this.jointRowSets.push(rows);
+    this.buildGunUI(box);
     if (this.q) this.syncJointUI();
+  }
+
+  /** Gun strokes as joints: [{ key, name, max }] (a two-stage gun moves two needles). */
+  gunAxes() {
+    const b = this.robot.cfg.biopsy;
+    return b.gun === 'two-stage'
+      ? [{ key: 'fire', name: 'Inner', label: 'Inner needle', max: b.throw }, { key: 'fireOuter', name: 'Outer', label: 'Outer needle', max: b.outerThrow }]
+      : [{ key: 'fire', name: 'Stroke', label: 'Biopsy needle', max: b.throw }];
+  }
+
+  /** Biopsy gun sliders and fire / cock buttons below the joint sliders. */
+  buildGunUI(box) {
+    const head = document.createElement('div');
+    head.className = 'gun-head';
+    head.innerHTML = '<span>Biopsy gun</span><button data-action="gun:fire" title="Fire the biopsy gun">Fire</button><button data-action="gun:cock" title="Pull the needles back">Cock</button>';
+    head.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-action]');
+      if (b) { e.stopPropagation(); this.runAction(b.dataset.action); }
+    });
+    box.appendChild(head);
+    const rows = this.gunAxes().map((a) => {
+      const row = document.createElement('div');
+      row.className = 'joint';
+      row.innerHTML = `<span class="name">${a.name}</span><input type="range" min="0" max="${a.max}" step="0.1"><input type="number" step="0.1" min="0" max="${a.max}"><span class="steps">0–${a.max} mm</span>`;
+      const [range, numIn] = row.querySelectorAll('input');
+      const set = (v) => {
+        const g = { fire: this.state.fire, fireOuter: this.state.fireOuter };
+        g[a.key] = Math.min(a.max, Math.max(0, Number(v) || 0));
+        this.setGun(g.fire, g.fireOuter);
+        setStatus(`${a.label} advanced ${fmt(g[a.key], 1)} mm`);
+      };
+      range.addEventListener('input', () => set(range.value));
+      numIn.addEventListener('change', () => set(numIn.value));
+      box.appendChild(row);
+      return { key: a.key, range, numIn };
+    });
+    this.gunRowSets.push(rows);
+  }
+
+  syncGunUI() {
+    for (const rows of this.gunRowSets || []) {
+      for (const r of rows) {
+        const v = this.state[r.key];
+        if (document.activeElement !== r.range) r.range.value = v;
+        if (document.activeElement !== r.numIn) r.numIn.value = v.toFixed(1);
+      }
+    }
+  }
+
+  /** Put the gun's needles at the given advances (mm); the sample notch shows once the gun has fully fired. */
+  setGun(inner, outer = inner) {
+    const b = this.robot.cfg.biopsy;
+    const twoStage = b.gun === 'two-stage';
+    this.state.fire = inner;
+    this.state.fireOuter = twoStage ? outer : inner;
+    const fired = inner >= b.throw - 1e-6 && (!twoStage || outer >= b.outerThrow - 1e-6);
+    this.visual?.setFire(inner, fired, this.state.fireOuter);
+    this.updateNeedleWorld();
+    this.syncGunUI();
+    this.requestRender();
+  }
+
+  /** Fire animation: a two-stage (pneumatic) gun first shoots the inner needle, whose notch takes
+   *  up tissue, then advances the outer needle over it to cut the sample. */
+  animateGun() {
+    const b = this.robot.cfg.biopsy;
+    const twoStage = b.gun === 'two-stage';
+    const dur = twoStage ? 400 : 180;
+    const t0 = performance.now();
+    return new Promise((res) => {
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - t0) / dur);
+        if (twoStage) this.setGun(b.throw * Math.min(1, 2 * t), b.outerThrow * Math.max(0, 2 * t - 1));
+        else this.setGun(b.throw * t);
+        if (t < 1) requestAnimationFrame(tick); else res();
+      };
+      tick();
+    });
   }
 
   syncJointUI() {
@@ -656,6 +738,7 @@ class App {
         r.row.classList.toggle('bad', bad.has(i));
       });
     }
+    this.syncGunUI();
   }
 
   buildCartesianUI() {
@@ -958,8 +1041,12 @@ class App {
       case 'open': return this.openPanel(arg);
       case 'dock': return this.setSliceDock($('sliceDock').classList.contains('collapsed'));
       case 'home':
-        this.state.fire = 0; this.visual.setFire(0, false);
+        this.setGun(0, 0);
         return this.moveJoints(this.robot.homeJoints(), { label: 'Homing' });
+      case 'gun':
+        if (this.busy) return undefined;
+        if (arg === 'cock') return this.setGun(0, 0);
+        return this.animateGun().then(() => setStatus('Biopsy gun fired. “Cock” pulls the needles back.'));
       case 'phantom': return this.loadPhantom();
       case 'dicom-files': return $('dicomFiles').click();
       case 'dicom-folder': return $('dicomFolder').click();
@@ -1020,7 +1107,7 @@ class App {
         ${(this.robot.cfg.links || []).map((l) => `<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></p>`).join('')}</div>
       <div class="guide-step"><div class="title">Move the robot</div>
         <p>Use the buttons on the robot in the 3D view, or here:</p>
-        <div class="row"><button data-action="pop:joints">Joint control</button><button data-action="gimbal:tip" class="${this.activeGimbal === 'tip' ? 'active' : ''}">End-effector gimbal</button></div></div>`;
+        <div class="row"><button data-action="pop:joints" class="${this.jointPop && !this.jointPop.classList.contains('hidden') ? 'active' : ''}">Joint control</button><button data-action="gimbal:tip" class="${this.activeGimbal === 'tip' ? 'active' : ''}">End-effector gimbal</button></div></div>`;
   }
 
   // ---------------------------------------------------------------- biopsy workflow ----------
@@ -1116,10 +1203,10 @@ class App {
     const had = !!(s.plan || s.core);
     s.plan = null;
     s.core = null;
-    s.fire = 0;
     this.procStage = 0;
     this.inserted = false;
-    if (this.visual) this.visual.setFire(0, false);
+    if (this.visual) this.setGun(0, 0);
+    else s.fire = s.fireOuter = 0;
     this.updateNeedleWorld();
     $('planInfo').innerHTML = '';
     $('procInfo').innerHTML = '';
@@ -1177,26 +1264,9 @@ class App {
 
   async fire() {
     const p = this.state.plan;
+    if (!p?.ok) return;
     await this.runStep('fire', async () => {
-      const b = this.robot.cfg.biopsy;
-      // A two-stage (pneumatic) gun first shoots the inner needle, whose notch takes up tissue,
-      // then advances the outer needle over it to cut the sample.
-      const twoStage = b.gun === 'two-stage';
-      const dur = twoStage ? 400 : 180;
-      const t0 = performance.now();
-      await new Promise((res) => {
-        const tick = () => {
-          const t = Math.min(1, (performance.now() - t0) / dur);
-          const inner = twoStage ? Math.min(1, 2 * t) : t;
-          const outer = twoStage ? Math.max(0, 2 * t - 1) * b.outerThrow : b.throw * t;
-          this.state.fire = b.throw * inner;
-          this.visual.setFire(this.state.fire, t >= 1, outer);
-          this.updateNeedleWorld();
-          this.requestRender();
-          if (t < 1) requestAnimationFrame(tick); else res();
-        };
-        tick();
-      });
+      await this.animateGun();
       const nw = this.state.needle;
       this.state.core = nw.notch.map((x) => [...x]);
       this.procStage = 3;
@@ -1237,9 +1307,7 @@ class App {
       const path = this.inserted && p ? [...p.insertPath].reverse() : [this.robot.retracted(this.q)];
       await this.moveJoints(path, { label: 'Retracting needle' });
       this.inserted = false;
-      this.state.fire = 0;
-      this.visual.setFire(0, false);
-      this.updateNeedleWorld();
+      this.setGun(0, 0);
       if (!internal) {
         if (this.procStage >= 3) this.procStage = 4;
         setStatus(this.state.core ? 'Needle retracted; specimen acquired (shown in orange).' : 'Needle retracted.');
