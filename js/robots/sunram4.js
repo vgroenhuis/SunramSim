@@ -13,19 +13,11 @@
 // where each motor's guide channel reaches the end of its 80° curved rack.
 // PROVISIONAL: insertion range, motor step sizes and frequency, biopsy needle dimensions.
 
+import { DEG } from '../core/la.js';
+import { SerialNeedleRobot, pitch } from './serialRobot.js';
 import { NEEDLE_STYLE } from './styles.js';
-import {
-  add, sub, scale, normalize, mulMV, mulMM, I3, DEG,
-} from '../core/la.js';
 
-/** Pitch-up rotation (about -y) by `deg` degrees. */
-export const pitch = (deg) => {
-  const a = deg * DEG, c = Math.cos(a), s = Math.sin(a);
-  return [[c, 0, -s], [0, 1, 0], [s, 0, c]];
-};
-const compose = (A, B) => ({ p: add(A.p, mulMV(A.R, B.p)), R: mulMM(A.R, B.R) });
-/** Rotation by R about the point `pt`. */
-const about = (pt, R) => ({ p: sub(pt, mulMV(R, pt)), R });
+export { pitch };
 
 const RESIN = { color: 0xeedc8c, roughness: 0.3 };
 const CLEAR = { color: 0xdfeaec, roughness: 0.15 };
@@ -37,6 +29,7 @@ export const sunram4Config = {
   description: '4-DOF serial robot: a cart on a rail, two revolute joints driven along curved racks, and needle insertion.',
   provisional: true,
   provisionalNote: 'Geometry and the revolute ranges are from the CAD model; the insertion range and motor parameters are estimates.',
+  joint1: 'linear',
   // Joint axes at zero joint values (lines along y through these x-z points).
   axis1: [-27.5, 0, 23.2],
   axis2: [22.5, 0, 23.2],
@@ -77,134 +70,6 @@ export const sunram4Config = {
   },
 };
 
-export class Sunram4Robot {
-  constructor(cfg = sunram4Config) {
-    this.cfg = cfg;
-    this.joints = cfg.joints;
-    this.needle = { ...cfg.needle, dir: normalize(cfg.needle.dir) };
-    this.stepFrequency = cfg.motors.stepFrequency;
-    this.homePlatform = this.platformPose(cfg.home);
-  }
-
-  get dof() { return 4; }
-  get hasInsertionJoint() { return true; }
-  get legCount() { return 4; }
-  insertion(q) { return q[3]; }
-  retracted(q) { return [q[0], q[1], q[2], this.needle.min]; }
-  homeJoints() { return [...this.cfg.home]; }
-
-  // ---- Forward kinematics -----------------------------------------------------------------------
-  /** Body poses (base frame); bodies are in their zero-joint frames (see tools/export_sunram4_meshes.py). */
-  bodyPoses(platform, q) {
-    const c = q ? q[0] : 0;
-    const cart = { p: [0, c, 0], R: I3() };
-    const lifter = compose(cart, about(this.cfg.axis1, pitch(q ? q[1] : 0)));
-    const plat = q ? compose(lifter, about(this.cfg.axis2, pitch(q[2]))) : platform;
-    const holder = compose(plat, { p: [q ? q[3] : 0, 0, 0], R: I3() });
-    return { cart, lifter, platform: plat, holder };
-  }
-
-  platformPose(q) { return this.bodyPoses(null, q).platform; }
-
-  needleInBase(platform, d = 0) {
-    const dir = mulMV(platform.R, this.needle.dir);
-    const tip0 = add(platform.p, mulMV(platform.R, this.needle.origin));
-    return { tip0, tip: add(tip0, scale(dir, d)), dir };
-  }
-
-  needleAt(platform, q) { return this.needleInBase(platform, q[3]); }
-
-  fk(q) {
-    const platform = this.platformPose(q);
-    return { platform, ...this.needleInBase(platform, q[3]), ok: true, residual: 0 };
-  }
-
-  // ---- Limits ----------------------------------------------------------------------------------
-  check(q, extra = []) {
-    const violations = [...extra];
-    let margin = Infinity;
-    q.forEach((v, i) => {
-      const j = this.joints[i];
-      if (v < j.min - 1e-6) violations.push({ leg: i, type: 'joint-min', value: v });
-      if (v > j.max + 1e-6) violations.push({ leg: i, type: 'joint-max', value: v });
-      margin = Math.min(margin, Math.min(v - j.min, j.max - v) / (0.5 * (j.max - j.min)));
-    });
-    return { q, ok: violations.length === 0, violations, margin };
-  }
-
-  // ---- Inverse kinematics ------------------------------------------------------------------------
-  /** Joints for a platform pose (only reachable if it is a pure pitch with the axis-2 point on its circle). */
-  inverse(platform, q) {
-    const R = platform.R;
-    const phi = Math.atan2(R[2][0], R[0][0]) / DEG;
-    const extra = [];
-    if (Math.abs(R[1][1] - 1) > 1e-6) extra.push({ leg: 1, type: 'orientation', value: R[1][1] });
-    const B = add(platform.p, mulMV(R, this.cfg.axis2)); // axis-2 point in base coordinates
-    const A = this.cfg.axis1;
-    const dx = B[0] - A[0], dz = B[2] - A[2];
-    if (Math.abs(Math.hypot(dx, dz) - (this.cfg.axis2[0] - A[0])) > 1e-3) extra.push({ leg: 1, type: 'unreachable', value: Math.hypot(dx, dz) });
-    const t1 = Math.atan2(dz, dx) / DEG;
-    return this.check([B[1] - this.cfg.axis2[1], t1, phi - t1, q[3]], extra);
-  }
-
-  /**
-   * Joints that put the needle tip at `tip` with the needle along R's x axis. The pitch comes from
-   * R (any yaw or roll cannot be reached); joint 1 follows from the tip's y; for the remaining two
-   * joints and the insertion there are up to two solutions, of which the reachable one closest to
-   * the current joints is used.
-   */
-  ikTip(tip, R, q) {
-    const dir = mulMV(R, [1, 0, 0]);
-    const extra = Math.abs(dir[1]) > 1e-6 ? [{ leg: 0, type: 'direction', value: dir[1] }] : [];
-    const phi = Math.atan2(dir[2], dir[0]) / DEG;
-    const Rp = pitch(phi);
-    const A = this.cfg.axis1, B0 = this.cfg.axis2, L = B0[0] - A[0];
-    // Platform at pitch phi: tip = B + Rp (origin - B0) + d u, with B on the circle |B - A| = L.
-    const u = mulMV(Rp, [1, 0, 0]);
-    const off = mulMV(Rp, sub(this.needle.origin, B0));
-    const w = sub(sub(tip, off), A); // = (B - A) + d u
-    const wu = w[0] * u[0] + w[2] * u[2], ww = w[0] * w[0] + w[2] * w[2];
-    const disc = wu * wu - ww + L * L;
-    const c = tip[1] - this.needle.origin[1];
-    if (disc < 0) return { ...this.check([c, q[1], q[2], q[3]], [...extra, { leg: 1, type: 'unreachable', value: disc }]), platform: this.platformPose(q) };
-    const sols = [wu - Math.sqrt(disc), wu + Math.sqrt(disc)].map((d) => {
-      const t1 = Math.atan2(w[2] - d * u[2], w[0] - d * u[0]) / DEG;
-      return this.check([c, t1, phi - t1, d], extra);
-    });
-    const dist = (s) => s.q.reduce((a, v, i) => a + Math.abs(v - q[i]) / (this.joints[i].max - this.joints[i].min), 0);
-    sols.sort((a, b) => (b.ok - a.ok) || (dist(a) - dist(b)));
-    const best = sols[0];
-    return { ...best, platform: this.platformPose(best.q) };
-  }
-
-  poseForTip(tip, R, q) { return this.ikTip(tip, R, q).platform; }
-
-  orientationForDirection(dir) { return pitch(Math.atan2(dir[2], dir[0]) / DEG); }
-
-  /**
-   * Plan an insertion ending with the needle tip at `target` along `dir`. The platform holds still
-   * while the insertion joint moves the needle along its axis by up to cfg.insertionTravel mm.
-   */
-  planNeedle(target, dir, { depth = null } = {}) {
-    dir = normalize(dir);
-    const R = this.orientationForDirection(dir);
-    const fin = this.ikTip(target, R, this.homeJoints());
-    const travel = depth ?? this.cfg.insertionTravel;
-    const dRet = Math.max(this.needle.min, fin.q[3] - travel);
-    const qRetracted = [fin.q[0], fin.q[1], fin.q[2], dRet];
-    const ok = fin.ok && Math.abs(dir[1]) < 1e-6;
-    return {
-      ok, violations: fin.violations, margin: fin.margin, q: fin.q, qRetracted,
-      insertPath: [qRetracted, fin.q], platform: fin.platform, depth: fin.q[3] - dRet, roll: 0, dir, target,
-    };
-  }
-
-  quantize(q, home = this.homeJoints()) {
-    return q.map((v, i) => home[i] + Math.round((v - home[i]) / this.joints[i].step) * this.joints[i].step);
-  }
-}
-
 export function createSunram4() {
-  return new Sunram4Robot(sunram4Config);
+  return new SerialNeedleRobot(sunram4Config);
 }
-
