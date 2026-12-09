@@ -47,7 +47,8 @@ const PLATFORM_JOINTS = [
 // Home: platform level with all six legs at the same length (mid-stroke), each arm above the
 // base-ball pair of its legs, the stem arm pointing to -x.
 const HOME_YAW = 180;
-const HOME_LEG = 137.5;
+const LEG_MIN = 75, LEG_MAX = 225;
+const HOME_LEG = (LEG_MIN + LEG_MAX) / 2;
 
 const CUP_TILT = 10; // base cups are tilted 10° from vertical (STEP model)
 
@@ -75,10 +76,11 @@ export const sunram1Config = (() => {
     hexapod: {
       baseJoints: BASE_JOINTS,
       platformJoints: PLATFORM_JOINTS,
-      // Estimated: shortest when the rack cup reaches the motor (~85 mm), longest when the rack end
-      // approaches the pinion inside the motor (STEP pose reaches 180.6 mm).
-      legMin: 90,
-      legMax: 185,
+      // LEG_MIN: the platform ball just clears the motor top (motor top at 62.8 mm, rack end
+      // 11.1 mm below the ball centre). LEG_MAX: the lower rack end stays 5 mm past the pinion
+      // (motor centre) with the lengthened 170 mm rack: 11.1 + 170 + 48.8 - 5 = 225 mm.
+      legMin: LEG_MIN,
+      legMax: LEG_MAX,
       baseJointAxes: cupAxes,
       platformJointAxes: PLATFORM_JOINTS.map(() => [0, 0, -1]),
       baseJointMaxAngle: 40,
@@ -117,7 +119,7 @@ export const sunram1Config = (() => {
       platformCupRadius: 10.5,
       motorSize: [80, 40, 28], // across, across, along leg
       motorOffset: 48.8,       // motor body centre from base ball centre, along the leg
-      rackLength: 130.1,
+      rackLength: 170,         // lengthened from the 130.1 mm STEP rack for more stroke
       rackTopOffset: 11.1,     // rack end below the platform ball centre, along the leg
       rackSection: [4.1, 12.5],
       gunLength: 150,
