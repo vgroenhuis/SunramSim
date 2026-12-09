@@ -62,7 +62,7 @@ export const sunram3Config = {
     max: 40,              // longest insertion travel the planner tries (mm)
   },
   motors: { legStep: 0.25, stepFrequency: 8 },
-  biopsy: { gauge: '14G', diameter: 2.1, throw: 22, tipLength: 5, notchLength: 18 },
+  biopsy: { gauge: '14G', diameter: 2.1 }, // needle only: no biopsy gun (yet)
   // Carriers of the first universal-joint axes (shared by the front pair and by the rear pair).
   middles: [
     { name: 'middleFront', leg: 0, origin: [27.5, 0, 60] },

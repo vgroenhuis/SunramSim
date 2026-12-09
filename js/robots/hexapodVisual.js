@@ -223,9 +223,11 @@ export class HexapodVisual {
       const mark = xCyl(bx.diameter / 2 + 0.15, x - 0.4, x + 0.4, mat(0x222222), 12);
       needle.procedural.add(mark);
     }
-    this.notch = xCyl(bx.diameter / 2 + 0.3, -bx.tipLength - bx.notchLength, -bx.tipLength, mat(COLORS.notch, { emissive: 0x552200 }), 12);
-    this.notch.visible = false;
-    needle.procedural.add(this.notch);
+    if (bx.notchLength) {
+      this.notch = xCyl(bx.diameter / 2 + 0.3, -bx.tipLength - bx.notchLength, -bx.tipLength, mat(COLORS.notch, { emissive: 0x552200 }), 12);
+      this.notch.visible = false;
+      needle.procedural.add(this.notch);
+    }
     this.fireOffset = 0;
 
     this.cadLoaded = {};
@@ -300,8 +302,10 @@ export class HexapodVisual {
     this.cannula.scale.y = len / full;
     this.cannula.position.x = this.cannulaX0 + len / 2;
     this.point.position.x = offset - this.pointLength / 2;
-    this.notch.position.x = (-this.robot.cfg.biopsy.tipLength - this.robot.cfg.biopsy.notchLength / 2) + offset;
-    this.notch.visible = showNotch;
+    if (this.notch) {
+      this.notch.position.x = (-this.robot.cfg.biopsy.tipLength - this.robot.cfg.biopsy.notchLength / 2) + offset;
+      this.notch.visible = showNotch;
+    }
   }
 
   /** Home pose (base frame) of a body, for converting CAD-assembly meshes into body coordinates. */

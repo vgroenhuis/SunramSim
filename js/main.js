@@ -473,6 +473,9 @@ class App {
     $('robotDesc').innerHTML = `${esc(robot.cfg.description)}${robot.cfg.provisional ? `<br><span class="warn">${esc(robot.cfg.provisionalNote || 'Geometry is provisional.')}</span>` : ''}${links ? `<br>${links}` : ''}`;
     $('cadBody').innerHTML = this.visual.bodyNames.map((n) => `<option>${n}</option>`).join('');
     $('cadSection').classList.toggle('hidden', !this.visual.bodyNames.length);
+    // Robots without a biopsy gun: no Fire step and no "target at notch" option.
+    $('fireBtn').classList.toggle('hidden', !this.hasGun);
+    $('targetAt').closest('label').classList.toggle('hidden', !this.hasGun);
     this.applyRobotOpacity();
     this.saveSettings();
     // CAD meshes arrive later; apply the opacity setting to them too.
@@ -538,8 +541,12 @@ class App {
     setStatus('Robot moved so that the target lies on its home needle axis. Next: plan the needle path.');
   }
 
+  /** Whether the current robot carries a biopsy gun (Sunram 1-4 only hold a needle). */
+  get hasGun() { return !!this.robot?.cfg.biopsy?.gun; }
+
   /** Distance between the pre-fire tip and the target for the selected targeting mode. */
   preFireAdvance() {
+    if (!this.hasGun) return 0;
     const b = this.robot.cfg.biopsy;
     return $('targetAt').value === 'notch' ? b.throw - b.tipLength - b.notchLength / 2 : 0;
   }
@@ -645,7 +652,7 @@ class App {
       return { row, range, numIn, steps: row.querySelector('.steps') };
     });
     this.jointRowSets.push(rows);
-    this.buildGunUI(box);
+    if (this.hasGun) this.buildGunUI(box);
     if (this.q) this.syncJointUI();
   }
 
@@ -1101,8 +1108,10 @@ class App {
         actions: '<button data-action="plan">Plan</button><button data-action="open:biopsy">Trajectory options…</button>',
       },
       {
-        title: 'Perform the biopsy', done: !!s.core, locked: !s.plan?.ok,
-        text: s.core ? `${$('procInfo').innerHTML}<br>The sampled core is shown in orange.` : 'Align the needle, insert, fire the biopsy gun and retract.',
+        title: this.hasGun ? 'Perform the biopsy' : 'Insert the needle', done: !!(s.core || s.reached), locked: !s.plan?.ok,
+        text: s.core ? `${$('procInfo').innerHTML}<br>The sampled core is shown in orange.`
+          : s.reached ? $('procInfo').innerHTML
+            : this.hasGun ? 'Align the needle, insert, fire the biopsy gun and retract.' : 'Align the needle, insert it to the target and retract. This robot has no biopsy gun.',
         actions: '<button data-action="run-all" class="primary">Run all steps</button><button data-action="open:biopsy">Step by step…</button>',
       },
     ];
@@ -1203,7 +1212,7 @@ class App {
     this.updatePlanPreview();
     this.updateProcedureButtons();
     this.updateGuide();
-    setStatus(res.ok ? 'Plan ready: Align → Insert → Fire → Retract.' : 'Plan infeasible.', !res.ok);
+    setStatus(res.ok ? `Plan ready: Align → Insert → ${this.hasGun ? 'Fire → ' : ''}Retract.` : 'Plan infeasible.', !res.ok);
     return s.plan;
   }
 
@@ -1213,6 +1222,7 @@ class App {
     const had = !!(s.plan || s.core);
     s.plan = null;
     s.core = null;
+    s.reached = false;
     this.procStage = 0;
     this.inserted = false;
     if (this.visual) this.setGun(0, 0);
@@ -1267,6 +1277,15 @@ class App {
       this.inserted = true;
       this.procStage = 2;
       const nw = this.state.needle;
+      if (!this.hasGun) {
+        // No gun: the procedure ends with the needle tip at the target (the Fire step is skipped).
+        this.procStage = 3;
+        this.state.reached = true;
+        $('procInfo').innerHTML = this.evaluateTip(p.target);
+        this.updateGuide();
+        setStatus('Needle tip at target. Next: Retract.');
+        return;
+      }
       $('procInfo').innerHTML = `Inserted ${fmt(p.depth)} mm. Tip is ${fmt(dist(nw.tip, p.tipGoal), 2)} mm from the planned pre-fire position.`;
       setStatus(p.preFire > 0 ? 'Needle in pre-fire position. Next: Fire biopsy.' : 'Needle tip at target. Next: Fire biopsy.');
     });
@@ -1284,6 +1303,20 @@ class App {
       this.updateGuide();
       setStatus('Biopsy fired. Next: Retract.');
     });
+  }
+
+  /** Compare the needle tip with the target (robots without a biopsy gun). */
+  evaluateTip(target) {
+    const { tip, dir } = this.state.needle;
+    const lateral = HexapodNeedleRobot.pointLineDistance(target, tip, dir);
+    const axial = dot(sub(target, tip), dir);
+    let html = `Needle tip to target: <b>${fmt(dist(tip, target), 2)} mm</b> (off-axis ${fmt(lateral, 2)} mm, along axis ${axial >= 0 ? '+' : ''}${fmt(axial, 2)} mm).`;
+    const lesions = this.state.volume?.meta?.lesions;
+    if (lesions) {
+      const inLesion = lesions.some((L) => dist(tip, L.center) < L.radius);
+      html += `<br>${inLesion ? '<span class="ok">Tip is inside the lesion.</span>' : '<span class="bad">Tip is outside the lesion.</span>'}`;
+    }
+    return html;
   }
 
   /** Compare the specimen notch with the target (and phantom lesions when known). */
@@ -1332,7 +1365,7 @@ class App {
     if (!this.state.plan?.ok && !this.plan()?.ok) return;
     await this.align();
     await this.insert();
-    await this.fire();
+    if (this.hasGun) await this.fire();
     await new Promise((r) => setTimeout(r, 400));
     await this.retract();
   }

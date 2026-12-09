@@ -10,7 +10,7 @@ A browser-based simulator for the Sunram family of MRI-guided biopsy robots. It 
 - **Sunram 6**: a prototype with a turntable on the swinging cart, so the needle can point in any horizontal direction. It was partly built but never finished: the optical-fibre position sensors in each axis were hard to assemble and maintain.
 - **Sunram 7**: the successor of Sunram 6, with the same 5-DOF chain (swing, turntable, lifter, platform, insertion).
 
-Sunram 5, 6 and 7 carry a two-stage pneumatic biopsy gun. When fired, the inner needle shoots forward first, then the outer needle follows. The outer needle cuts off the tissue that sits in the sample notch of the inner needle. Each needle rides on a blue piston, which has 21 mm to travel between the rear and front walls of its chamber in the needle holder. The gun starts cocked: both pistons are against the rear walls. After the biopsy, the sampled core is shown in orange once the needle has been withdrawn.
+Sunram 1–4 have no biopsy gun (yet): they only hold a needle, and the procedure ends with the needle tip at the target. Sunram 5, 6 and 7 carry a two-stage pneumatic biopsy gun. When fired, the inner needle shoots forward first, then the outer needle follows. The outer needle cuts off the tissue that sits in the sample notch of the inner needle. Each needle rides on a blue piston, which has 21 mm to travel between the rear and front walls of its chamber in the needle holder. The gun starts cocked: both pistons are against the rear walls. After the biopsy, the sampled core is shown in orange once the needle has been withdrawn.
 
 The app opens with Sunram 7 (or the robot you last used) and a **Get started** panel that walks you through a biopsy:
 add an MRI scan, choose a target, position the robot, plan the needle path and perform the biopsy.
@@ -19,7 +19,7 @@ All other panels (MRI scan, Robot, Joint control, End-effector pose, Biopsy, Hel
 
 Buttons in the 3D view control objects directly:
 - **Enable robot position gimbal** (at the robot base): move and rotate the whole robot.
-- **Enable joint control** (between base and platform): sliders for each motor and for the biopsy gun's needles, with **Fire** and **Cock** buttons. The pop-up stays put while you drag one of its sliders.
+- **Enable joint control** (between base and platform): sliders for each motor and, on Sunram 5–7, for the biopsy gun's needles, with **Fire** and **Cock** buttons. The pop-up stays put while you drag one of its sliders.
 - **Enable end-effector gimbal** (at the needle tip): move and rotate the needle tip; inverse
   kinematics rejects poses the robot cannot reach and names the limiting joints.
 - **Enable gimbal** and **View settings** (at the scan): move and rotate the scan, and adjust
@@ -40,8 +40,8 @@ Features:
   breast phantom, shown as slice planes in 3D and in a dock with axial, coronal, sagittal and
   needle-aligned views.
 - **Biopsy workflow**: pick a target (and optionally an entry point), plan the trajectory, then
-  **Align → Insert → Fire → Retract**. Moves run at the motor step rate. After firing, it reports
-  how well the specimen notch lines up with the target.
+  **Align → Insert → Fire → Retract** (robots without a gun skip Fire). Moves run at the motor step
+  rate. Afterwards it reports how well the specimen notch, or the needle tip, lines up with the target.
 
 ## Running
 
@@ -91,7 +91,6 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The needle axis and stroke (insertion −60 to 140 mm; home at 0).
 - The motor step size and step frequency.
 - The motor orientation: at home each motor's long axis points to the robot centre, and the rack runs 20 mm off-centre with the motor body extending outward (from photos).
-- The biopsy gun's throw and notch dimensions.
 
 `tools/cdr_contours.py` converts CorelDRAW laser-cutting drawings into contours in mm, with holes detected as circles. It needs `cdr2xhtml` from libcdr (`apt install libcdr-tools`).
 
@@ -109,7 +108,6 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - Stroke limits: racks 1–4 from 40 to 95 mm, rack 5 from 45 to 140 mm.
 - Base ball-joint tilt limit: 45°. The socket bore would stop the rack tail at about 49°.
 - Motor step size and step rate.
-- Biopsy needle throw and notch dimensions.
 
 ## Sunram 3 geometry: status
 
@@ -127,7 +125,6 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - Stroke limits: racks 1–4 from 40 to 95 mm, rack 5 from 50 to 160 mm.
 - Universal-joint ranges: carriers ±35°, rack swing ±25° around home.
 - Motor step size and step rate.
-- Biopsy needle throw and notch dimensions.
 
 ## Sunram 4 geometry: status
 
@@ -147,7 +144,6 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 **Still estimates:**
 - Insertion range: 0–75 mm.
 - Motor step sizes and step rate.
-- Biopsy needle throw and notch dimensions.
 
 ## Sunram 5 geometry: status
 

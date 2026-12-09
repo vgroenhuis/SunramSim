@@ -62,7 +62,7 @@ export const sunram2Config = {
     max: 40,              // longest insertion travel the planner tries (mm)
   },
   motors: { legStep: 0.25, stepFrequency: 8 },
-  biopsy: { gauge: '14G', diameter: 2.2, throw: 22, tipLength: 5, notchLength: 18 },
+  biopsy: { gauge: '14G', diameter: 2.2 }, // needle only: no biopsy gun (yet)
   visual: {
     meshes: 'models/sunram2/',
     // Colours of the real robot: white stand on a green base, grey ball motors (shown grey to set
