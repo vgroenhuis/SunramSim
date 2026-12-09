@@ -88,7 +88,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - Which platform holes carry the balls. From photos, each pair sits close together a row in from the arm tip; the model uses 120 mm from the centre, ±15 mm across the arm.
 - The leg stroke limits: 75–225 mm, with the racks lengthened from 130 to 170 mm. The platform ball clears the motor top at 75 mm, and the rack end stays past the pinion at 225 mm.
 - The ball-joint angle limits.
-- The needle axis and stroke (0–140 mm insertion).
+- The needle axis and stroke (insertion −60 to 140 mm; home at 0).
 - The motor step size and step frequency.
 - The motor orientation: at home each motor's long axis points to the robot centre, and the rack runs 20 mm off-centre with the motor body extending outward (from photos).
 - The biopsy gun's throw and notch dimensions.

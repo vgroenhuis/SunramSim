@@ -17,6 +17,7 @@ export class HexapodNeedleRobot {
       origin: cfg.needle.origin,          // tip at d = 0, platform frame
       dir: normalize(cfg.needle.dir),     // insertion direction, platform frame
       min: cfg.needle.min ?? 0,
+      home: cfg.needle.home ?? cfg.needle.min ?? 0,
       max: cfg.needle.max,
     };
     const legStep = cfg.motors.legStep, insStep = cfg.motors.insertionStep;
@@ -47,7 +48,7 @@ export class HexapodNeedleRobot {
 
   homeJoints() {
     const { lengths } = this.kin.ik(this.homePlatform);
-    return [...lengths, this.needle.min];
+    return [...lengths, this.needle.home];
   }
 
   /** Needle tip and direction (base frame) for a platform pose and insertion depth. */
