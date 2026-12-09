@@ -38,7 +38,7 @@ function setStatus(msg, bad = false) {
 }
 
 function describeViolations(vs, robot) {
-  const names = { 'length-min': 'leg too short', 'length-max': 'leg too long', 'base-joint-angle': 'base ball joint at limit', 'platform-joint-angle': 'platform ball joint at limit', 'insertion-range': 'insertion out of range', 'base-joint-tilt': 'base carrier at its tilt limit', 'base-joint-lateral': 'base joint at its swing limit', hinge: 'hinge cannot follow', 'joint-min': 'at its lower limit', 'joint-max': 'at its upper limit', orientation: 'cannot yaw or roll the needle', unreachable: 'pose out of reach', direction: 'needle must stay perpendicular to the rail' };
+  const names = { 'length-min': 'leg too short', 'length-max': 'leg too long', 'base-joint-angle': 'base ball joint at limit', 'platform-joint-angle': 'platform ball joint at limit', 'insertion-range': 'insertion out of range', 'base-joint-tilt': 'base carrier at its tilt limit', 'base-joint-lateral': 'base joint at its swing limit', hinge: 'hinge cannot follow', 'joint-min': 'at its lower limit', 'joint-max': 'at its upper limit', collision: 'would collide with the cart (raise the lifter first)', orientation: 'cannot yaw or roll the needle', unreachable: 'pose out of reach', direction: 'needle must stay perpendicular to the rail' };
   return vs.map((v) => `${robot.joints[v.leg].name}: ${names[v.type] || v.type}`).filter((s, i, a) => a.indexOf(s) === i).join('; ');
 }
 

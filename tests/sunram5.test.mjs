@@ -42,7 +42,7 @@ test('Sunram 5: tip IK inverts FK (swing from the heading, slide from the tip)',
 
 test('Sunram 5: planning reaches the target with the platform still', () => {
   const home = robot.fk(robot.homeJoints());
-  const target = add(home.tip, [20, 3, -6]); // the tip is ~60 mm from the swing axis: keep sideways small
+  const target = add(home.tip, [20, 3, 6]); // home is the lowest pose: aim higher. The tip is ~60 mm from the swing axis: keep sideways small
   // Level path: with the long needle (tip ~150 mm ahead of the platform) a steep pitch at this
   // height would need the lifter beyond its range.
   const plan = robot.planNeedle(target, [1, 0.25, 0]); // the slide makes the heading free

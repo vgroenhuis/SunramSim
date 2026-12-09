@@ -113,6 +113,18 @@ export class SerialNeedleRobot {
       if (v > j.max + 1e-6) violations.push({ leg: i, type: 'joint-max', value: v });
       margin = Math.min(margin, Math.min(v - j.min, j.max - v) / (0.5 * (j.max - j.min)));
     });
+    // Platform limit that depends on the lifter angle (parts collide at low lifter angles):
+    // cfg.platformMaxByLifter = [[lifter, platformMax], ...], linear in between, flat outside.
+    const tab = this.cfg.platformMaxByLifter;
+    if (tab) {
+      const t = q[this.ix.lift], v = q[this.ix.plat];
+      let max = tab[tab.length - 1][1];
+      if (t <= tab[0][0]) max = tab[0][1];
+      else for (let k = 1; k < tab.length; k++) {
+        if (t <= tab[k][0]) { const [a, fa] = tab[k - 1], [b, fb] = tab[k]; max = fa + (fb - fa) * (t - a) / (b - a); break; }
+      }
+      if (v > max + 1e-6) violations.push({ leg: this.ix.plat, type: 'collision', value: v });
+    }
     return { q, ok: violations.length === 0, violations, margin };
   }
 

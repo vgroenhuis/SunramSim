@@ -43,7 +43,7 @@ export const sunram7Config = {
     { name: 'Platform', unit: '°', min: 0, max: 60, step: 0.25 / 60 / DEG },
     { name: 'Insertion', unit: 'mm', min: -30, max: 20, step: 0.25 },
   ],
-  home: [0, 0, 30, 30, -30],
+  home: [0, 0, 0, 0, -30], // lowest position: lifter and platform down, needle horizontal
   insertionTravel: 40,
   motors: { stepFrequency: 8 },
   // Two-stage gun: the inner needle (with the 18 mm sample notch, 6 mm behind its tip) shoots
