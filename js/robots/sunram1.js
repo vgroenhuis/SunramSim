@@ -119,6 +119,7 @@ export const sunram1Config = (() => {
       platformCupRadius: 10.5,
       motorSize: [80, 40, 28], // across, across, along leg
       motorOffset: 48.8,       // motor body centre from base ball centre, along the leg
+      motorRackOffset: 20,     // motor body centre outward of the rack, along its long axis (from photos)
       rackLength: 170,         // lengthened from the 130.1 mm STEP rack for more stroke
       rackTopOffset: 11.1,     // rack end below the platform ball centre, along the leg
       rackSection: [4.1, 12.5],
