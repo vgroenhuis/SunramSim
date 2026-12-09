@@ -69,7 +69,7 @@ a { color: var(--accent); }
 
 .panels {
   position: absolute; left: 10px; top: 10px; width: 330px; max-height: calc(100% - 20px);
-  overflow-y: auto; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 3;
+  overflow-y: auto; display: flex; flex-direction: column; gap: 6px; z-index: 3; /* pointer-events stay on: the scrollbar belongs to this element */
   scrollbar-width: thin;
 }
 .panel { pointer-events: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; backdrop-filter: blur(4px); }
