@@ -18,6 +18,7 @@
 import { DEG, I3, rotZ, mulMV, sub, normalize } from '../core/la.js';
 import { HexapodNeedleRobot } from './hexapodRobot.js';
 import { SUNRAM1_BASE_PLATE } from './sunram1BasePlate.js';
+import { SUNRAM1_PLATFORM_PLATE } from './sunram1PlatformPlate.js';
 
 const BASE_BALL_Z = 1.0; // base ball centres above the plate top (STEP model; plate is 10 mm there)
 
@@ -27,28 +28,36 @@ const BASE_JOINTS = [-150, 150, 90, 30, -90, -30].map((a) => [
   100 * Math.cos(a * DEG), 100 * Math.sin(a * DEG), BASE_BALL_Z,
 ]);
 
-// Platform ball centres in the platform frame (origin = underside centre of the grid plate, +x along
-// its 150 mm side, +z up). From the STEP model, which places them on the 2.5 mm mounting grid.
+// Platform: the three-armed laser-cut plate of "Oct27_Delrin_6mm.cdr" (js/robots/sunram1PlatformPlate.js).
+// Frame: origin at the centre of the arms on the plate underside, +x along the stem arm, +z up.
+// Each arm carries a pair of ball mounts on its hole grid; from photos of the robot the pair sits
+// close together a row in from the arm tip (provisional: which holes exactly is not documented).
+const ARM_BALL_R = 120;    // mm from the plate centre along the arm
+const ARM_BALL_HALF = 15;  // half the spacing of the pair, across the arm
+const PLATFORM_BALL_Z = -16.5;
+const armBall = (armDeg, side) => {
+  const a = armDeg * DEG, s = side * ARM_BALL_HALF;
+  return [ARM_BALL_R * Math.cos(a) - s * Math.sin(a), ARM_BALL_R * Math.sin(a) + s * Math.cos(a), PLATFORM_BALL_Z];
+};
+// Legs 1-2 go to the stem arm, 3-4 and 5-6 to the wings; each leg takes the nearer ball of its pair.
 const PLATFORM_JOINTS = [
-  [60, -17.5, -16.5],
-  [32.5, -35, -16.5],
-  [-60, 7.5, -16.5],
-  [-60, 32.5, -16.5],
-  [57.5, 25, -16.5],
-  [32.5, 35, -16.5],
+  armBall(0, 1), armBall(0, -1), armBall(-120, 1), armBall(-120, -1), armBall(120, -1), armBall(120, 1),
 ];
 
-// Home: platform level, at the yaw of the STEP model, its ball centroid above the base centre.
-const HOME_YAW = -150;
-const HOME_HEIGHT = 136;
+// Home: platform level with all six legs at the same length (mid-stroke), each arm above the
+// base-ball pair of its legs, the stem arm pointing to -x.
+const HOME_YAW = 180;
+const HOME_LEG = 137.5;
 
 const CUP_TILT = 10; // base cups are tilted 10° from vertical (STEP model)
 
 export const sunram1Config = (() => {
   const R = rotZ(HOME_YAW * DEG);
-  const c = PLATFORM_JOINTS.reduce((s, a) => [s[0] + a[0] / 6, s[1] + a[1] / 6, 0], [0, 0, 0]);
-  const rc = mulMV(R, c);
-  const homeP = [-rc[0], -rc[1], HOME_HEIGHT];
+  // The layout is 3-fold symmetric, so with the plate centred and level every leg has the same
+  // horizontal run; pick the height that makes them HOME_LEG long.
+  const b0 = BASE_JOINTS[0], p0 = mulMV(R, PLATFORM_JOINTS[0]);
+  const run = Math.hypot(p0[0] - b0[0], p0[1] - b0[1]);
+  const homeP = [0, 0, b0[2] + Math.sqrt(HOME_LEG ** 2 - run ** 2) - PLATFORM_BALL_Z];
   // Tilt each base cup towards its leg's home direction.
   const cupAxes = BASE_JOINTS.map((b, i) => {
     const P = sub([...mulMV(R, PLATFORM_JOINTS[i])].map((v, k) => v + homeP[k]), b);
@@ -62,7 +71,7 @@ export const sunram1Config = (() => {
     year: 2016,
     description: '7-DOF hexapod with needle insertion, actuated by seven pneumatic linear stepper motors.',
     provisional: true,
-    provisionalNote: 'Base geometry is from the CAD files; platform ball positions, home pose, stroke limits and the needle axis are still provisional.',
+    provisionalNote: 'Base and platform plates are from the laser-cutting drawings; which platform holes carry the balls, stroke limits and the needle axis are still provisional.',
     hexapod: {
       baseJoints: BASE_JOINTS,
       platformJoints: PLATFORM_JOINTS,
@@ -100,7 +109,7 @@ export const sunram1Config = (() => {
       basePlateThickness: 6,
       footHeight: 120,
       feet: { azimuths: [0, 120, 240], radius: 80, width: 50, thickness: 6, height: 120 },
-      platformRect: [-75, 75, -50, 50],
+      platformPlate: SUNRAM1_PLATFORM_PLATE,
       platformThickness: 6,
       baseBallRadius: 20,
       baseCupRadius: 23,
