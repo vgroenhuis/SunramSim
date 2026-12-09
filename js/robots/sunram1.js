@@ -90,7 +90,8 @@ export const sunram1Config = (() => {
     needle: {
       origin: [150, 0, 95], // needle tip at zero insertion, platform frame (estimated)
       dir: [1, 0, 0],
-      min: 0,
+      min: -60,          // retracts 60 mm behind the zero position
+      home: 0,
       max: 140,           // insertion travel (mm), doubled from the original 70 mm stage
     },
     motors: {

@@ -176,7 +176,7 @@ export class HexapodVisual {
     });
     // Insertion stage: a stack of laser-cut plates carrying the rail along the needle axis.
     const n = robot.needle;
-    const railLen = n.max + 120;
+    const railLen = n.max - n.min + 120;
     const rail = new THREE.Mesh(new THREE.BoxGeometry(railLen, 50, 14), this.materials.plastic);
     const railFrame = new THREE.Group();
     setMatrixFromPose(railFrame, { p: [0, 0, 0], R: rotBetween([1, 0, 0], n.dir) });
