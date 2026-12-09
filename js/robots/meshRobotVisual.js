@@ -90,12 +90,14 @@ export class MeshRobotVisual {
 
     // Needle notch (shown after firing), in the holder frame.
     const b = robot.cfg.biopsy, [tipX, tipY, tipZ] = robot.needle.origin;
-    this.notch = new THREE.Mesh(new THREE.CylinderGeometry(b.diameter / 2 + 0.3, b.diameter / 2 + 0.3, b.notchLength, 12),
-      new THREE.MeshStandardMaterial({ color: 0xff9a2e, emissive: 0x552200 }));
-    this.notch.rotation.z = -Math.PI / 2;
-    this.notch.position.set(tipX - b.tipLength - b.notchLength / 2, tipY, tipZ);
-    this.notch.visible = false;
-    this.needleGroup.add(this.notch);
+    if (b.notchLength) {
+      this.notch = new THREE.Mesh(new THREE.CylinderGeometry(b.diameter / 2 + 0.3, b.diameter / 2 + 0.3, b.notchLength, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff9a2e, emissive: 0x552200 }));
+      this.notch.rotation.z = -Math.PI / 2;
+      this.notch.position.set(tipX - b.tipLength - b.notchLength / 2, tipY, tipZ);
+      this.notch.visible = false;
+      this.needleGroup.add(this.notch);
+    }
 
     this.ready = this.loadMeshes(v.meshes);
   }
@@ -123,6 +125,6 @@ export class MeshRobotVisual {
   setFire(offset, showNotch, outerOffset = offset) {
     this.needleGroup.position.x = offset;
     this.outerGroup.position.x = outerOffset;
-    this.notch.visible = showNotch;
+    if (this.notch) this.notch.visible = showNotch;
   }
 }

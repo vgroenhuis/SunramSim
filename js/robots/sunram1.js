@@ -99,13 +99,7 @@ export const sunram1Config = (() => {
       insertionStep: 0.25,
       stepFrequency: 8,       // Hz, limited by ~5 m pneumatic tubes (assumed)
     },
-    biopsy: {
-      gauge: '14G',
-      diameter: 2.1,          // mm
-      throw: 22,              // stroke of the biopsy gun when fired (mm)
-      tipLength: 5,           // trocar tip, distal of the specimen notch (mm)
-      notchLength: 18,        // specimen notch length (mm)
-    },
+    biopsy: { gauge: '14G', diameter: 2.1 }, // needle only: no biopsy gun (yet)
     visual: {
       basePlate: SUNRAM1_BASE_PLATE,
       basePlateRadius: 133,

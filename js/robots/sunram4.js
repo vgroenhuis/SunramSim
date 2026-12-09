@@ -48,7 +48,7 @@ export const sunram4Config = {
   home: [22.5, 21.6, -21.6, 0], // needle centred over the rail and horizontal, both racks mid-range
   insertionTravel: 40,         // longest insertion the planner uses (mm)
   motors: { stepFrequency: 8 },
-  biopsy: { gauge: '14G', diameter: 2.1, throw: 22, tipLength: 5, notchLength: 18 },
+  biopsy: { gauge: '14G', diameter: 2.1 }, // needle only: no biopsy gun (yet)
   visual: {
     meshes: 'models/sunram4/',
     basePlateRadius: 100, // used to frame the camera
