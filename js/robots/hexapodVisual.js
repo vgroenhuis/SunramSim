@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { NEEDLE_STYLE } from './styles.js';
 import { smoothNormals } from './meshUtils.js';
 import {
-  sub, normalize, mulMM, rotBetween, poseToMatrix4Array, composePose, invertPose, add, scale,
+  sub, normalize, mulMM, rotBetween, poseToMatrix4Array, composePose, invertPose, add, scale, dot, cross,
 } from '../core/la.js';
 
 const COLORS = {
@@ -72,6 +72,17 @@ export class HexapodVisual {
     this.root.name = `${cfg.name} base frame`;
     this.materials = { plastic: mat(COLORS.plastic), joint: mat(COLORS.joint) };
     this.homeDirs = kin.ik(robot.homePlatform).dirs;
+    // Home orientation of each motor/rack: z along the leg, and the motor's long axis (local x)
+    // turned towards the robot's vertical axis so neighbouring motors sit side by side, not tip to tip.
+    this.homeLegR = kin.b.map((b, i) => {
+      const d = this.homeDirs[i];
+      const R0 = rotBetween([0, 0, 1], d);
+      const c = [-b[0], -b[1], 0];
+      const t = normalize(sub(c, scale(d, dot(c, d))));
+      const e = [R0[0][0], R0[1][0], R0[2][0]];
+      const th = Math.atan2(dot(cross(e, t), d), dot(e, t));
+      return mulMM(R0, [[Math.cos(th), -Math.sin(th), 0], [Math.sin(th), Math.cos(th), 0], [0, 0, 1]]);
+    });
     this.bodies = {}; // name -> { group, procedural }
 
     // --- Base -----------------------------------------------------------------------------------
@@ -114,7 +125,7 @@ export class HexapodVisual {
       const ball = new THREE.Mesh(new THREE.SphereGeometry(v.baseBallRadius ?? 16, 24, 16), this.materials.joint);
       motor.procedural.add(ball);
       const label = labelSprite(String(i + 1));
-      label.position.set(w / 2 + 2, 0, v.motorOffset + len / 2 + 6);
+      label.position.set(-(w / 2 + 2), 0, v.motorOffset + len / 2 + 6); // outer end
       motor.procedural.add(label);
 
       const rack = this.addBody(`rack${i + 1}`, this.root);
@@ -258,7 +269,7 @@ export class HexapodVisual {
     this.robot.kin.b.forEach((b, i) => {
       const d = legDirs ? legDirs[i] : normalize(sub(P[i], b));
       // Minimal rotation from the home leg orientation keeps CAD parts consistent with the home pose.
-      const R = mulMM(rotBetween(this.homeDirs[i], d), rotBetween([0, 0, 1], this.homeDirs[i]));
+      const R = mulMM(rotBetween(this.homeDirs[i], d), this.homeLegR[i]);
       poses[`motor${i + 1}`] = { p: b, R };
       poses[`rack${i + 1}`] = { p: P[i], R };
     });
