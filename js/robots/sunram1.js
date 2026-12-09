@@ -21,8 +21,9 @@ import { SUNRAM1_BASE_PLATE } from './sunram1BasePlate.js';
 
 const BASE_BALL_Z = 1.0; // base ball centres above the plate top (STEP model; plate is 10 mm there)
 
-// Base ball centres, in leg order (leg i of the STEP model).
-const BASE_JOINTS = [-150, -30, -90, 30, 90, 150].map((a) => [
+// Base ball centres, in leg order. Leg i drives motor i + 1 of the physical robot (the STEP model
+// numbers legs 2/6 and 3/5 the other way round).
+const BASE_JOINTS = [-150, 150, 90, 30, -90, -30].map((a) => [
   100 * Math.cos(a * DEG), 100 * Math.sin(a * DEG), BASE_BALL_Z,
 ]);
 
@@ -30,11 +31,11 @@ const BASE_JOINTS = [-150, -30, -90, 30, 90, 150].map((a) => [
 // its 150 mm side, +z up). From the STEP model, which places them on the 2.5 mm mounting grid.
 const PLATFORM_JOINTS = [
   [60, -17.5, -16.5],
-  [32.5, 35, -16.5],
-  [57.5, 25, -16.5],
-  [-60, 32.5, -16.5],
-  [-60, 7.5, -16.5],
   [32.5, -35, -16.5],
+  [-60, 7.5, -16.5],
+  [-60, 32.5, -16.5],
+  [57.5, 25, -16.5],
+  [32.5, 35, -16.5],
 ];
 
 // Home: platform level, at the yaw of the STEP model, its ball centroid above the base centre.
