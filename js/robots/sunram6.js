@@ -33,6 +33,7 @@ export const sunram6Config = {
   turntable: { axis: [-230, 0] },
   axis1: [-318, 0, 25.2],
   axis2: [-248, 0, 25.2],
+  flip: ['platform'], // platform positive = its motor moves up the lifter's rack
   needle: { origin: [-236.1, -9.907, 37.386], dir: [1, 0, 0], min: -13.5, max: 147.5 }, // inner tip, gun cocked
   joints: [
     // Swing: the carrier's runners reach the ends of the curved rail.
@@ -40,11 +41,11 @@ export const sunram6Config = {
     // Turntable: beyond ±21.5° it hits the rack on the base.
     { name: 'Turntable', unit: '°', min: -21.5, max: 21.5, step: 0.25 / 110 / DEG },
     { name: 'Lifter', unit: '°', min: 0, max: 45, step: 0.25 / 70 / DEG },
-    { name: 'Platform', unit: '°', min: -45, max: 0, step: 0.25 / 70 / DEG },
+    { name: 'Platform', unit: '°', min: 0, max: 45, step: 0.25 / 70 / DEG },
     // Insertion: the holder's motor runs along the platform's 161 mm rack until its centre reaches an end.
     { name: 'Insertion', unit: 'mm', min: -13.5, max: 147.5, step: 0.25 },
   ],
-  home: [0, 0, 22.5, -22.5, -10],
+  home: [0, 0, 0, 0, -10], // lowest position: lifter and platform down, needle horizontal
   insertionTravel: 40,
   motors: { stepFrequency: 8 },
   // Two-stage gun: the inner needle (with the 18 mm sample notch, 6 mm behind its tip) shoots

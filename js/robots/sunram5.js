@@ -44,8 +44,8 @@ export const sunram5Config = {
   needle: {
     origin: [-114.73, -25, 49.2], // inner needle tip (gun cocked) in the platform frame at zero insertion
     dir: [1, 0, 0],
-    min: -13,
-    max: 18.2,
+    min: -37,
+    max: 19,
   },
   joints: [
     // Swing: the cart motor's centre reaches the ends of the ±23.0° rack on the base (r = 260 mm).
@@ -58,11 +58,11 @@ export const sunram5Config = {
     // Platform (positive: its motor moves up the lifter's rack, pitching the needle down): it
     // collides with the lifter beyond these angles (its rack would allow -14° to 60°).
     { name: 'Platform', unit: '°', min: 0, max: 43, step: 0.25 / 62 / DEG },
-    // Insertion: the rack's front end stops against the needle motor at 18.2 mm; backwards, the
-    // motor's centre reaches the rear end of the rack.
-    { name: 'Insertion', unit: 'mm', min: -13, max: 18.2, step: 0.25 },
+    // Insertion: forwards, the holder's front stop meets the platform at 19 mm (hard contact at
+    // 19.2); backwards, the front end of the holder's rack reaches the centre of the platform's motor.
+    { name: 'Insertion', unit: 'mm', min: -37, max: 19, step: 0.25 },
   ],
-  home: [0, 0, 22.5, 22.5, 0],
+  home: [0, 0, 0, 0, 0], // lowest position: lifter and platform down, needle horizontal
   insertionTravel: 31,
   motors: { stepFrequency: 8 },
   // Two-stage pneumatic gun with Sunram 7's needles, each riding on its blue piston: the inner needle

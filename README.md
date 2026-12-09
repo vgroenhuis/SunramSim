@@ -131,18 +131,18 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 `js/robots/sunram4.js` holds the parameters and kinematics, taken from the SolidWorks model (`Stormram4.STEP`).
 
 - **Joint 1 (linear):** a cart slides along the base rail (robot y), from −84 to 82 mm.
-- **Joint 2 (revolute):** a lifter turns about an axis along y on the cart, from 0.4° to 42.9°.
-- **Joint 3 (revolute):** the platform turns about a parallel axis on the lifter, 50 mm further on, from −43.0° to −0.4°.
+- **Joint 2 (revolute):** a lifter turns about an axis along y on the cart, from 0.5° to 61.5°.
+- **Joint 3 (revolute):** the platform turns about a parallel axis on the lifter, 50 mm further on, from 0.5° to 61.5° (positive tilts the platform up, the opposite of the CAD model). While the lifter is below about 39°, the platform's motor housing hits the cart's rack beyond about 37°; the simulator enforces this.
 - **Joint 4 (linear):** the needle holder slides along the platform. This is the insertion.
-- **Revolute ranges:** each motor's guide channel (about 37.5° long) reaches the end of its 80° curved rack at these limits.
+- **Revolute ranges:** at the top, each motor's centre reaches the end of its 80° curved rack. At the bottom the parts rest on each other (collision checks of the CAD meshes).
 - **What the needle can do:** it always stays perpendicular to the rail. The cart sets its sideways position, the two revolute joints set its height and pitch (up to about ±42.5°), and joint 4 inserts it.
-- **Home pose:** needle horizontal and centred over the rail, both revolute joints mid-range.
+- **Home pose:** the lowest position: lifter and platform down, needle horizontal and centred over the rail.
 - **Tip solver:** given a tip position and pitch, the joints follow in closed form (two solutions; the reachable one closest to the current joints is used). Yaw and roll cannot be changed.
 - **Check against the CAD model:** forward kinematics from the STEP pose's joint values reproduces the model's needle tip within 0.05 mm, at the same pitch.
 - **Display:** CAD meshes in `models/sunram4/` (clear amber resin parts, clear acrylic rail and racks, steel needle). `tools/export_sunram4_meshes.py` regenerates them from the STEP file.
 
 **Still estimates:**
-- Insertion range: 0–75 mm.
+- Insertion range: 0–100 mm, while the holder's 106 mm rack stays engaged with the platform's motor.
 - Motor step sizes and step rate.
 
 ## Sunram 5 geometry: status
@@ -155,7 +155,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - **Joint 2 (slide):** the cart slides sideways on the cart motor, driven along a 68 mm straight rack on the cart. Positive is to the right, looking along the needle. Range −33.5 to 34.3 mm.
 - **Joint 3 (lifter):** turns about an axis along y, driven along a curved rack on the cart. Range 0–57°. At 0° the lifter's rack meets the cart's rack at the top of their arch; at 57° the motor's centre reaches the end of the cart's rack.
 - **Joint 4 (platform):** turns about a parallel axis 62 mm further on, driven along the lifter's curved rack. Positive moves the platform's motor up the rack, which tips the needle down. Range 0–43°; beyond these angles the platform hits the lifter (the rack alone would allow −14° to 60°). With the lifter below 4°, the platform already hits the cart at 38°.
-- **Joint 5 (insertion):** the needle holder's straight rack runs through the needle motor. Range −13 to 18.2 mm. At 18.2 mm the rack's front end stops against the motor; at −13 mm the motor's centre reaches the rack's rear end.
+- **Joint 5 (insertion):** the needle holder's straight rack runs through the needle motor. Range −37 to 19 mm. Forwards, the holder's front stop meets the platform (hard contact at 19.2 mm); backwards, the front end of the holder's rack reaches the centre of the platform's motor.
 - **Aiming:** the needle runs through the hole in the blue outer needle base. The swing sets the needle's horizontal direction, and the slide shifts the needle line sideways until it passes through the target. So the direction is free within the swing range.
 - **Check against the CAD model:** in the model, the cart has swung 1.42°, and the slide, lifter and platform are at zero. The model's needle axis is reproduced.
 - **Display:** CAD meshes in `models/sunram5/` (frosted and clear parts, blue needle bases; the cart motor and the cart are separate bodies). `tools/export_sunram5_meshes.py` regenerates them; the pistons and seals inside the motors are left out.
@@ -180,7 +180,8 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 **Still estimates:**
 - Colours: no photos yet.
 - Turntable range of Sunram 7: ±30°.
-- Lifter and platform ranges: Sunram 6 0–45° and −45° to 0°, Sunram 7 0–60° and 0–60°.
+- Lifter and platform ranges: Sunram 6 0–45° and 0–45°, Sunram 7 0–60° and 0–60°. On both, positive platform angles move its motor up the lifter's rack.
+- Home (Sunram 4–7): the lowest position, lifter and platform at their lower limits with the needle horizontal.
 - Insertion range of Sunram 7: −30 to 20 mm.
 - Motor step sizes and step rate.
 

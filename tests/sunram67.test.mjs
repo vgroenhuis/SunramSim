@@ -10,9 +10,9 @@ import { pitch } from '../js/robots/serialRobot.js';
 // bevelled tip read from the models' geometry, converted to the robot base frame. The bevel's point
 // lies about 1 mm off the needle axis, where the simulator's tip is. The models show the gun's
 // pistons ahead of their cocked places by `cock` mm; the simulator's needle starts cocked.
-// (Sunram 7's platform joint counts the other way round: positive moves its motor up the rack.)
+// (The platform joints count the other way round from the models: positive moves the motor up the rack.)
 const cases = [
-  ['Sunram 6', createSunram6, [-12.0576, 15.4850, 15.2568, -15.3333, 10.502], [-202.421, 39.476, 56.729], 20],
+  ['Sunram 6', createSunram6, [-12.0576, 15.4850, 15.2568, 15.3333, 10.502], [-202.421, 39.476, 56.729], 20],
   ['Sunram 7', createSunram7, [1.9873, -0.9293, 34.3929, 42.1915, -20.727], [-134.997, -19.694, 64.258], 8.79],
 ];
 
@@ -50,7 +50,7 @@ for (const [name, create, qCad, tipCad, cock] of cases) {
 
   test(`${name}: planning reaches a target along a sideways heading`, () => {
     const home = robot.fk(robot.homeJoints());
-    const target = add(home.tip, [20, 10, -8]);
+    const target = add(home.tip, [20, 10, 25]); // home is the lowest pose: aim higher
     const dir = normalize(mulMV(rotZ(12 * DEG), [Math.cos(8 * DEG), 0, -Math.sin(8 * DEG)]));
     const plan = robot.planNeedle(target, dir);
     assert.ok(plan.ok, JSON.stringify(plan.violations));

@@ -9,8 +9,9 @@
 //
 // Robot base frame (mm): origin on the floor under the middle of the rail, +z up, +x along the
 // needle at zero pitch, +y along the rail. Angles are pitch-up positive (rotation about -y).
-// Geometry from the SolidWorks model (Stormram4.STEP); joint ranges of the two revolute joints are
-// where each motor's guide channel reaches the end of its 80° curved rack.
+// Geometry from the SolidWorks model (Stormram4.STEP). Revolute ranges: each motor's centre (pinion)
+// may run to the end of its 80° curved rack; at the low end the parts come to rest on each other.
+// The platform joint counts the other way round from the model: positive tilts the platform up.
 // PROVISIONAL: insertion range, motor step sizes and frequency, biopsy needle dimensions.
 
 import { DEG } from '../core/la.js';
@@ -33,19 +34,25 @@ export const sunram4Config = {
   // Joint axes at zero joint values (lines along y through these x-z points).
   axis1: [-27.5, 0, 23.2],
   axis2: [22.5, 0, 23.2],
+  flip: ['platform'],
   needle: {
     origin: [63.44, -22.5, 41.27], // needle tip in the platform frame at zero insertion
     dir: [1, 0, 0],
     min: 0,
-    max: 75,
+    max: 100,
   },
   joints: [
     { name: 'Cart', unit: 'mm', min: -84, max: 82, step: 0.25 },
-    { name: 'Lifter', unit: '°', min: 0.4, max: 42.9, step: 0.25 / 50 / DEG },
-    { name: 'Platform', unit: '°', min: -43.0, max: -0.4, step: 0.25 / 50 / DEG },
-    { name: 'Insertion', unit: 'mm', min: 0, max: 75, step: 0.25 },
+    // Lifter: below 0.5° it rests on the cart and base; 61.5°: its motor's centre at the rack end.
+    { name: 'Lifter', unit: '°', min: 0.5, max: 61.5, step: 0.25 / 50 / DEG },
+    // Platform: below 0.5° it rests on the lifter; 61.5°: its motor's centre at the rack end.
+    { name: 'Platform', unit: '°', min: 0.5, max: 61.5, step: 0.25 / 50 / DEG },
+    // Insertion: the holder's rack (teeth 106 mm long) stays engaged with the platform's motor.
+    { name: 'Insertion', unit: 'mm', min: 0, max: 100, step: 0.25 },
   ],
-  home: [22.5, 21.6, -21.6, 0], // needle centred over the rail and horizontal, both racks mid-range
+  // Below a lifter angle of ~39° the platform's motor housing hits the cart's rack beyond ~37°.
+  platformMaxByLifter: [[35, 37], [36, 42.5], [37, 45.5], [38, 49], [38.5, 50.5], [39, 61.5]],
+  home: [22.5, 0.5, 0.5, 0], // lowest position: lifter and platform down, needle horizontal and centred
   insertionTravel: 40,         // longest insertion the planner uses (mm)
   motors: { stepFrequency: 8 },
   biopsy: { gauge: '14G', diameter: 2.1 }, // needle only: no biopsy gun (yet)
