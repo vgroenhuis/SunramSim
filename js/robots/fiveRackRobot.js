@@ -215,14 +215,24 @@ export class FiveRackRobot {
 
   // ---- Body frames for rendering (the mesh export uses the same definitions) -----------------
   /**
-   * Orientation of motor/rack k for leg direction u: +z along the rack. Universal joints fix the
-   * twist (+x = a1 × u, the second joint axis); for ball joints +x points towards base +x, or the
-   * hinge axis for rack 5.
+   * Orientation of motor/rack k for leg direction u (U: all leg directions): +z along the rack.
+   * Universal joints fix the twist (+x = a1 × u, the second joint axis). Ball joints: the two racks
+   * of a compound ball joint lie in one plane with their flat faces (local ±x) in it, so +x is that
+   * plane's normal (on the side of base +x); rack 5 follows the hinge axis.
    */
-  legFrame(k, u, pose) {
+  legFrame(k, u, pose, U) {
     if (this.universal) return frameFromXZ(normalize(cross(this.a1[k], u)), u);
-    const ref = k === 4 ? this.hingeAxisWorld(pose) : [1, 0, 0];
-    return frameFromXZ(perpTo(ref, u), u);
+    if (k === 4) return frameFromXZ(perpTo(this.hingeAxisWorld(pose), u), u);
+    const mate = this.cfg.legEnds.findIndex((e, j) => j !== k && e === this.cfg.legEnds[k]);
+    const ref = perpTo([1, 0, 0], u);
+    if (mate >= 0 && U) {
+      const n = cross(U[k], U[mate]);
+      if (norm(n) > 1e-6) {
+        const x = normalize(n);
+        return frameFromXZ(dot(x, ref) < 0 ? scale(x, -1) : x, u);
+      }
+    }
+    return frameFromXZ(ref, u);
   }
 
   /** Poses (base frame) of every moving body: motorK, rackK, middle carriers, centre joint. */
@@ -231,7 +241,7 @@ export class FiveRackRobot {
     const out = { holder: pose };
     const U = P.map((Pk, k) => normalize(sub(Pk, this.b[k])));
     U.forEach((u, k) => {
-      const R = this.legFrame(k, u, pose);
+      const R = this.legFrame(k, u, pose, U);
       out[`motor${k + 1}`] = { p: this.b[k], R };
       out[`rack${k + 1}`] = { p: P[k], R };
     });
