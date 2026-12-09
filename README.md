@@ -81,10 +81,11 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The 10° tilted base cups.
 - The rack, motor and ball dimensions, and which platform ball each leg connects to.
 - The base plate outline and holes, in `js/robots/sunram1BasePlate.js`.
+- The platform plate (`Oct27_Delrin_6mm.cdr`): a three-armed plate whose arms are 120° apart, in `js/robots/sunram1PlatformPlate.js` (generated with `tools/export_sunram1_platform.py`).
+- The home pose: platform level, each arm above the base-ball pair of its two legs, all six legs at 137.5 mm (mid-stroke).
 
 **Still provisional:**
-- The platform ball positions (the STEP mounts are known to be wrong).
-- The home pose.
+- Which platform holes carry the balls. From photos, each pair sits close together a row in from the arm tip; the model uses 120 mm from the centre, ±15 mm across the arm.
 - The leg stroke limits (estimated as 90–185 mm from the rack and motor geometry).
 - The ball-joint angle limits.
 - The needle axis and stroke.
@@ -203,7 +204,9 @@ js/robots/hexapodRobot.js  hexapod + insertion axis: needle kinematics, trajecto
 js/robots/hexapodVisual.js three.js rendering, CAD part loading
 js/robots/sunram1.js       Sunram 1 parameters (sources documented in the file)
 js/robots/sunram1BasePlate.js base plate outline and holes, generated from the CorelDRAW file
+js/robots/sunram1PlatformPlate.js platform plate outline and holes, generated from the CorelDRAW file
 tools/cdr_contours.py      CorelDRAW (.cdr) drawing → contours in mm
+tools/export_sunram1_platform.py Sunram 1 platform drawing → js/robots/sunram1PlatformPlate.js
 js/robots/fiveRackRobot.js five-rack kinematics (Sunram 2 and 3): hinge/universal rack-5 condition, straight-line insertion
 js/robots/meshRobotVisual.js rendering from CAD meshes (models/sunram2/ to sunram7/)
 js/robots/sunram2.js       Sunram 2 parameters

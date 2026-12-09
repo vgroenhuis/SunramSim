@@ -130,7 +130,16 @@ export class HexapodVisual {
     const platform = this.addBody('platform', this.root);
     this.platform = platform;
     const shape = new THREE.Shape();
-    if (v.platformRect) {
+    if (v.platformPlate) {
+      // Laser-cut plate: outline with its holes.
+      const P = v.platformPlate;
+      P.outline.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)));
+      for (const [x, y, r] of P.circles) {
+        const hole = new THREE.Path();
+        hole.absarc(x, y, r, 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+      }
+    } else if (v.platformRect) {
       const [x0, x1, y0, y1] = v.platformRect;
       shape.moveTo(x0, y0); shape.lineTo(x1, y0); shape.lineTo(x1, y1); shape.lineTo(x0, y1);
     } else {
