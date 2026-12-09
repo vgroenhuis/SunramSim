@@ -84,10 +84,16 @@ F_s=np.array((92.334,153.724,1.453)); R_s=np.array((91.231,153.98,-43.533)); E_s
 d=(F_s-R_s)/np.linalg.norm(F_s-R_s); a=np.array((0.9994,0.026,-0.0244)); a=a-d*(a@d); a/=np.linalg.norm(a)
 ends=[F_s,R_s,R_s,F_s,E_s]
 M=[to_base(m)[0] for m in M_s]; P=[to_base(e)[0] for e in ends]
+MATE={0:3,3:0,1:2,2:1}  # racks sharing a compound ball joint
 def leg_frame(k):
+    # Same definition as FiveRackRobot.legFrame: a rack pair's flat faces lie in the pair's plane.
     u=P[k]-M[k]; u/=np.linalg.norm(u)
     ref=dir_base(a) if k==4 else np.array([1.,0,0])
-    x=ref-u*(ref@u); x/=np.linalg.norm(x); y=np.cross(u,x)
+    x=ref-u*(ref@u); x/=np.linalg.norm(x)
+    if k in MATE:
+        j=MATE[k]; v=P[j]-M[j]; v/=np.linalg.norm(v); n=np.cross(u,v); n/=np.linalg.norm(n)
+        x=n if n@x>=0 else -n
+    y=np.cross(u,x)
     return np.stack([x,y,u],1)
 # platform frame (holder) at STEP pose, in base coordinates
 Rp=np.stack([dir_base(d),dir_base(a),np.cross(dir_base(d),dir_base(a))],1); Fb=to_base(F_s)[0]
