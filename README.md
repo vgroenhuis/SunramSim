@@ -90,6 +90,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The ball-joint angle limits.
 - The needle axis and stroke.
 - The motor step size and step frequency.
+- The motor orientation: at home each motor's long axis points to the robot centre, and the rack runs 20 mm off-centre with the motor body extending outward (from photos).
 - The biopsy gun's throw and notch dimensions.
 
 `tools/cdr_contours.py` converts CorelDRAW laser-cutting drawings into contours in mm, with holes detected as circles. It needs `cdr2xhtml` from libcdr (`apt install libcdr-tools`).

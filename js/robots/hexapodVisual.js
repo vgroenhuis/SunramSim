@@ -116,16 +116,19 @@ export class HexapodVisual {
       const motor = this.addBody(`motor${i + 1}`, this.root);
       const motorMat = mat(COLORS.plastic);
       const [w, h, len] = v.motorSize;
-      motor.procedural.add(zBox(w, h, v.motorOffset - len / 2, v.motorOffset + len / 2, motorMat));
+      // The rack runs off-centre through the motor: the body extends outward (local -x) from it.
+      const off = -(v.motorRackOffset ?? 0);
+      const motorBox = (ww, hh, z0, z1, m) => { const b = zBox(ww, hh, z0, z1, m); b.position.x += off; return b; };
+      motor.procedural.add(motorBox(w, h, v.motorOffset - len / 2, v.motorOffset + len / 2, motorMat));
       // Laminated look: thin dark bands between the laser-cut layers.
       for (let s = -2; s <= 2; s++) {
-        const band = zBox(w + 0.6, h + 0.6, v.motorOffset + s * len / 5 - 0.4, v.motorOffset + s * len / 5 + 0.4, mat(COLORS.plasticDark));
+        const band = motorBox(w + 0.6, h + 0.6, v.motorOffset + s * len / 5 - 0.4, v.motorOffset + s * len / 5 + 0.4, mat(COLORS.plasticDark));
         motor.procedural.add(band);
       }
       const ball = new THREE.Mesh(new THREE.SphereGeometry(v.baseBallRadius ?? 16, 24, 16), this.materials.joint);
       motor.procedural.add(ball);
       const label = labelSprite(String(i + 1));
-      label.position.set(-(w / 2 + 2), 0, v.motorOffset + len / 2 + 6); // outer end
+      label.position.set(off - w / 2 + 12, 0, v.motorOffset + len / 2 + 6); // on top, near the outer end
       motor.procedural.add(label);
 
       const rack = this.addBody(`rack${i + 1}`, this.root);
