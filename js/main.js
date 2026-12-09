@@ -15,6 +15,7 @@ import { ROBOTS } from './robots/registry.js';
 import { HexapodNeedleRobot } from './robots/hexapodRobot.js';
 import { createBreastPhantom } from './imaging/phantom.js';
 import { readDicomFiles, filesFromDataTransfer } from './imaging/dicom.js';
+import { fetchManifestFiles } from './imaging/remote.js';
 import { SliceView } from './ui/sliceViews.js';
 import { Gimbal } from './ui/gimbal.js';
 
@@ -437,6 +438,19 @@ class App {
     } catch (e) {
       console.error(e);
       setStatus(`DICOM load failed: ${e.message}`, true);
+    }
+  }
+
+  // ?scan=<manifest URL>: a series handed over by another app, e.g. the TechMed scans browser.
+  async loadDicomFromUrl(url) {
+    try {
+      setStatus('Fetching scan…');
+      const { title, files } = await fetchManifestFiles(url, (n, N) => setStatus(`Fetching scan ${n}/${N}…`));
+      await this.loadDicom(files);
+      if (title) document.title = `${title} – SunramSim`;
+    } catch (e) {
+      console.error(e);
+      setStatus(`Could not load the scan from the link: ${e.message}`, true);
     }
   }
 
@@ -1564,3 +1578,7 @@ class App {
 }
 
 window.app = new App();
+{
+  const scan = new URLSearchParams(location.search).get('scan');
+  if (scan) window.app.loadDicomFromUrl(scan);
+}

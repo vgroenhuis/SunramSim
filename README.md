@@ -53,6 +53,11 @@ python3 -m http.server 8000      # then open http://localhost:8000
 
 It also works on GitHub Pages. Opening `index.html` from `file://` won't work, because ES modules need HTTP.
 
+**Loading a scan from a link:** `?scan=<manifest URL>` loads a DICOM series on start. The manifest is JSON with a
+`files` list of DICOM file URLs relative to the manifest (`{"title": "...", "files": ["dicom/0001.dcm", ...]}`);
+the server must allow cross-origin requests. The TechMed scans browser on the CloSer server makes such links
+(*Use in… → Open in SunramSim*); they stay valid for 24 hours.
+
 Tests (Node ≥ 18):
 
 ```sh
