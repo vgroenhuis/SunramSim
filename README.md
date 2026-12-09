@@ -82,11 +82,11 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The rack, motor and ball dimensions, and which platform ball each leg connects to.
 - The base plate outline and holes, in `js/robots/sunram1BasePlate.js`.
 - The platform plate (`Oct27_Delrin_6mm.cdr`): a three-armed plate whose arms are 120° apart, in `js/robots/sunram1PlatformPlate.js` (generated with `tools/export_sunram1_platform.py`).
-- The home pose: platform level, each arm above the base-ball pair of its two legs, all six legs at 137.5 mm (mid-stroke).
+- The home pose: platform level, each arm above the base-ball pair of its two legs, all six legs at 150 mm (mid-stroke).
 
 **Still provisional:**
 - Which platform holes carry the balls. From photos, each pair sits close together a row in from the arm tip; the model uses 120 mm from the centre, ±15 mm across the arm.
-- The leg stroke limits (estimated as 90–185 mm from the rack and motor geometry).
+- The leg stroke limits: 75–225 mm, with the racks lengthened from 130 to 170 mm. The platform ball clears the motor top at 75 mm, and the rack end stays past the pinion at 225 mm.
 - The ball-joint angle limits.
 - The needle axis and stroke.
 - The motor step size and step frequency.
