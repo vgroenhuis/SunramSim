@@ -88,7 +88,7 @@ export const sunram1Config = (() => {
     },
     homePlatform: { p: homeP, R },
     needle: {
-      origin: [150, 0, 95], // needle tip at zero insertion, platform frame (estimated)
+      origin: [150, 0, 72.5], // needle tip at zero insertion, platform frame: 52.5 mm above the rail (back holder STEP)
       dir: [1, 0, 0],
       min: -60,          // retracts 60 mm behind the zero position
       home: 0,
@@ -119,7 +119,9 @@ export const sunram1Config = (() => {
       rackTopOffset: 11.1,     // rack end below the platform ball centre, along the leg
       rackSection: [4.1, 12.5],
       gunLength: 150,
-      gunRadius: 12,
+      gunRadius: 9.4,          // bore of the back holder
+      // Back holder + biopsy hole mount (STEP), in the needle frame: tools/export_sunram1_needle_parts.py
+      needleHolderMesh: 'models/sunram1/needleHolder.stl',
     },
     // Optional CAD meshes (STL/GLB) per body, exported in the CAD assembly frame at the home
     // configuration. `cadToBase` maps CAD assembly coordinates to the robot base frame.
