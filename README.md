@@ -75,6 +75,8 @@ node tests/make-test-dicom.mjs out-dir    # writes an oblique test DICOM series 
 | Platform | Moving hexapod platform. The pose at home is `homePlatform` in the robot file. |
 | Needle | Tip at zero insertion (`needle.origin`, platform frame), moving along `needle.dir`. |
 
+The 3D view draws four of these frames, with red, green and blue arrows along their x, y and z axes: the room Ψ<sub>w</sub> (world), the robot base Ψ<sub>r</sub>, the scan Ψ<sub>m</sub> (MRI, at the LPS origin) and the end-effector Ψ<sub>e</sub> (at the needle tip, oriented as the platform, as the end-effector gimbal is). "Show coordinate frames" in the Robot panel turns them off. The floor grid is fixed in the room, at the floor height of the robot's default placement, so it stays put when the robot is moved or rotated; the scan's outline box moves only with the scan.
+
 Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-joint centre to platform ball-joint centre) and `d` is the insertion depth (mm).
 
 ## Sunram 1 geometry: status
