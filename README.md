@@ -187,7 +187,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - Turntable range of Sunram 7: ±30°.
 - Lifter and platform ranges: Sunram 6 0–45° and 0–45°, Sunram 7 0–60° and 0–60°. On both, positive platform angles move its motor up the lifter's rack.
 - Home (Sunram 4–7): the lowest position, lifter and platform at their lower limits with the needle horizontal.
-- Insertion range of Sunram 7: −30 to 20 mm.
+- Insertion range of Sunram 7: −110 to 20 mm.
 - Motor step sizes and step rate.
 
 ### CAD meshes
