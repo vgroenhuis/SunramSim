@@ -204,7 +204,16 @@ export class HexapodVisual {
       return m;
     };
     const gunX1 = -freeLen, gunX0 = gunX1 - v.gunLength;
-    needle.procedural.add(tri(gunX0 + 15), tri(gunX1 - 25));
+    if (v.needleHolderMesh) {
+      // Printed holder parts (already in the needle frame), loaded in the background.
+      const holder = new THREE.Group();
+      needle.procedural.add(holder);
+      fetch(v.needleHolderMesh).then((r) => r.arrayBuffer()).then((buf) => {
+        holder.add(new THREE.Mesh(smoothNormals(new STLLoader().parse(buf)), this.materials.plastic));
+      }).catch((e) => console.warn('Needle holder mesh:', e));
+    } else {
+      needle.procedural.add(tri(gunX0 + 15), tri(gunX1 - 25));
+    }
     needle.procedural.add(xCyl(v.gunRadius, gunX0, gunX1 - 40, mat(COLORS.gun)));
     needle.procedural.add(xCyl(v.gunRadius * 0.7, gunX1 - 40, gunX1, mat(0xffffff)));
     const { color: needleColor, ...needleOpts } = NEEDLE_STYLE;

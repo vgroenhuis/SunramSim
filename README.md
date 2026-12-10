@@ -88,12 +88,13 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The base plate outline and holes, in `js/robots/sunram1BasePlate.js`.
 - The platform plate (`Oct27_Delrin_6mm.cdr`): a three-armed plate whose arms are 120° apart, in `js/robots/sunram1PlatformPlate.js` (generated with `tools/export_sunram1_platform.py`).
 - The home pose: platform level, each arm above the base-ball pair of its two legs, all six legs at 150 mm (mid-stroke).
+- The needle holder parts (`back_holder.STEP`, `biopsy_hole_mount.STEP`), in `models/sunram1/needleHolder.stl` (generated with `tools/export_sunram1_needle_parts.py`). The back holder's 9.4 mm bore takes the rear of the needle holder, and the hole mount's countersink takes its front, with the needle running through the mount's nozzle. Both ride on the insertion carriage. The needle axis is 52.5 mm above the rail, as the back holder sets it; the hole mount stands on an 18.5 mm block so that both line up.
 
 **Still provisional:**
 - Which platform holes carry the balls. From photos, each pair sits close together a row in from the arm tip; the model uses 120 mm from the centre, ±15 mm across the arm.
 - The leg stroke limits: 75–225 mm, with the racks lengthened from 130 to 170 mm. The platform ball clears the motor top at 75 mm, and the rack end stays past the pinion at 225 mm.
 - The ball-joint angle limits.
-- The needle axis and stroke (insertion −60 to 140 mm; home at 0).
+- The needle axis position on the platform and the stroke (insertion −60 to 140 mm; home at 0). The rail and its motor are still drawn as simple boxes.
 - The motor step size and step frequency.
 - The motor orientation: at home each motor's long axis points to the robot centre, and the rack runs 20 mm off-centre with the motor body extending outward (from photos).
 
@@ -210,6 +211,7 @@ js/robots/sunram1BasePlate.js base plate outline and holes, generated from the C
 js/robots/sunram1PlatformPlate.js platform plate outline and holes, generated from the CorelDRAW file
 tools/cdr_contours.py      CorelDRAW (.cdr) drawing → contours in mm
 tools/export_sunram1_platform.py Sunram 1 platform drawing → js/robots/sunram1PlatformPlate.js
+tools/export_sunram1_needle_parts.py Sunram 1 needle holder STEP parts → models/sunram1/needleHolder.stl
 js/robots/fiveRackRobot.js five-rack kinematics (Sunram 2 and 3): hinge/universal rack-5 condition, straight-line insertion
 js/robots/meshRobotVisual.js rendering from CAD meshes (models/sunram2/ to sunram7/)
 js/robots/sunram2.js       Sunram 2 parameters
