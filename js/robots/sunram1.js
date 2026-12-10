@@ -99,7 +99,7 @@ export const sunram1Config = (() => {
       insertionStep: 0.25,
       stepFrequency: 8,       // Hz, limited by ~5 m pneumatic tubes (assumed)
     },
-    biopsy: { gauge: '14G', diameter: 2.1 }, // needle only: no biopsy gun (yet)
+    biopsy: { diameter: 5 }, // needle only (about 5 mm; the hole mount's needle hole is 4.5-5 mm): no biopsy gun (yet)
     visual: {
       basePlate: SUNRAM1_BASE_PLATE,
       basePlateRadius: 133,
@@ -119,7 +119,7 @@ export const sunram1Config = (() => {
       rackTopOffset: 11.1,     // rack end below the platform ball centre, along the leg
       rackSection: [4.1, 12.5],
       gunLength: 150,
-      gunRadius: 9.4,          // bore of the back holder
+      gunRadius: 9,            // needle handle, a little thinner than the back holder's 9.4 mm bore radius
       // Back holder + biopsy hole mount (STEP), in the needle frame: tools/export_sunram1_needle_parts.py
       needleHolderMesh: 'models/sunram1/needleHolder.stl',
     },
