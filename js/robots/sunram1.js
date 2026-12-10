@@ -119,7 +119,7 @@ export const sunram1Config = (() => {
       rackTopOffset: 11.1,     // rack end below the platform ball centre, along the leg
       rackSection: [4.1, 12.5],
       gunLength: 150,
-      gunRadius: 9,            // needle handle, a little thinner than the back holder's 9.4 mm bore radius
+      gunRadius: 6.4,          // needle handle, 12.8 mm across: fits inside the back holder's socket (18.8 mm outside, 12.8 mm inside)
       // Back holder + biopsy hole mount (STEP), in the needle frame: tools/export_sunram1_needle_parts.py
       needleHolderMesh: 'models/sunram1/needleHolder.stl',
     },
