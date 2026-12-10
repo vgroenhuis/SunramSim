@@ -25,7 +25,7 @@ const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'sunramsim.settings';
 const DEFAULT_ROBOT = 'sunram7'; // shown on a first visit and after "Reset to default"
 const SETTING_FIELDS = [
-  'showRobot', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
+  'showRobot', 'showFrames', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
   'dirMode', 'azimuth', 'elevation', 'targetAt', 'depthMode', 'depthValue',
 ];
 const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
@@ -58,6 +58,36 @@ function setGroupMatrix(obj, T) {
   obj.matrixAutoUpdate = false;
   obj.matrix.fromArray(poseToMatrix4Array(T));
   obj.matrixWorldNeedsUpdate = true;
+}
+
+/** Coordinate frame triad: red, green and blue arrows along the local x, y and z axes, with a label
+ *  such as Ψ_w drawn as a sprite of constant screen size next to the origin. Drawn on top of the scene. */
+function makeFrame(sub, length) {
+  const g = new THREE.Group();
+  const axes = [[1, 0, 0, 0xe5484d], [0, 1, 0, 0x30a46c], [0, 0, 1, 0x3e7bfa]];
+  for (const [x, y, z, color] of axes) {
+    const a = new THREE.ArrowHelper(new THREE.Vector3(x, y, z), new THREE.Vector3(), length, color, length * 0.18, length * 0.09);
+    a.traverse((o) => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; } o.renderOrder = 20; });
+    g.add(a);
+  }
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.font = 'italic 64px "Times New Roman", serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+  ctx.lineWidth = 6;
+  ctx.strokeText('Ψ', 8, 62); ctx.fillText('Ψ', 8, 62);
+  ctx.font = 'italic 40px "Times New Roman", serif';
+  ctx.strokeText(sub, 58, 82); ctx.fillText(sub, 58, 82);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  label.scale.set(0.06, 0.045, 1);
+  label.center.set(1.05, 1.05); // up-left of the origin
+  label.renderOrder = 21;
+  g.add(label);
+  return g;
 }
 
 /** An HTML element pinned next to a point of the 3D scene. */
@@ -212,6 +242,15 @@ class App {
     this.coreMesh.renderOrder = 11;
     this.coreMesh.visible = false;
     this.patientGroup.add(this.coreMesh);
+
+    // Coordinate frames: world (fixed), robot base, MRI (scan LPS frame) and end-effector (needle tip).
+    this.frames = { world: makeFrame('w', 100), robot: makeFrame('r', 80), mri: makeFrame('m', 80), effector: makeFrame('e', 50) };
+    this.framesGroup = new THREE.Group();
+    this.framesGroup.add(this.frames.world, this.frames.effector);
+    this.scene.add(this.framesGroup);
+    this.robotRoot.add(this.frames.robot);
+    this.patientGroup.add(this.frames.mri);
+    this.frames.effector.matrixAutoUpdate = false;
 
     // Objects the gimbal manipulates (room frame).
     this.handles = { base: new THREE.Object3D(), tip: new THREE.Object3D(), volume: new THREE.Object3D() };
@@ -475,12 +514,11 @@ class App {
     if (this.visual) this.robotRoot.remove(this.visual.root);
     this.visual = new Visual(robot);
     this.robotRoot.add(this.visual.root);
-    // Floor grid under the robot feet.
-    if (this.grid) this.robotRoot.remove(this.grid);
-    this.grid = new THREE.GridHelper(1000, 20, 0x4a525c, 0x343a42);
-    this.grid.rotation.x = Math.PI / 2;
-    this.grid.position.z = -(robot.cfg.visual.footHeight + robot.cfg.visual.basePlateThickness);
-    this.robotRoot.add(this.grid);
+    // Floor grid: fixed in the room, so it stays put when the robot is moved or rotated.
+    if (!this.grid) {
+      this.grid = new THREE.GridHelper(1000, 20, 0x4a525c, 0x343a42);
+      this.scene.add(this.grid);
+    }
     $('robotSelect').value = id;
     $('robotName').textContent = robot.cfg.name;
     const links = (robot.cfg.links || []).map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('<br>');
@@ -523,7 +561,17 @@ class App {
     const az = Math.atan2(home.dir[1], home.dir[0]);
     const R = mulMM(transpose([xr, yr, zr]), rotZ(-az));
     const tip = mulMV(R, home.tip);
+    this.placeGrid();
     this.setRobotWorld({ p: scale(sub(tip, scale(up, dot(tip, up))), -1), R });
+  }
+
+  /** Floor grid in the room: perpendicular to the up direction, at the floor height of the robot's
+   *  default placement (whose base origin is at room height 0). */
+  placeGrid() {
+    if (!this.grid || !this.robot) return;
+    const up = this.state.roomUp, v = this.robot.cfg.visual;
+    this.grid.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...up));
+    this.grid.position.set(...scale(up, -(v.footHeight + v.basePlateThickness)));
   }
 
   setRobotWorld(T) {
@@ -587,6 +635,7 @@ class App {
   updateNeedleWorld() {
     if (!this.robot || !this.platform) return;
     const nb = this.robot.needleAt(this.platform, this.q);
+    setGroupMatrix(this.frames.effector, composePose(this.robotWorld, { p: nb.tip, R: this.platform.R }));
     const T = this.basePose;
     const dir = mulMV(T.R, nb.dir);
     const s = this.state;
@@ -1453,6 +1502,10 @@ class App {
     };
     $('cadClear').onclick = () => { this.visual.clearCadPart($('cadBody').value); this.requestRender(); };
     $('showRobot').onchange = (e) => { this.robotRoot.visible = e.target.checked; this.requestRender(); };
+    $('showFrames').onchange = (e) => {
+      this.framesGroup.visible = this.frames.robot.visible = this.frames.mri.visible = e.target.checked;
+      this.requestRender();
+    };
     $('robotGhost').onchange = () => this.applyRobotOpacity();
 
     // Joints panel.
