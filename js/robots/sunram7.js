@@ -34,14 +34,15 @@ export const sunram7Config = {
   turntable: { axis: [-228, 0] },
   axis1: [-298, 0, 30.25],
   axis2: [-238, 0, 30.25],
-  needle: { origin: [-114.0, -13.507, 44.736], dir: [1, 0, 0], min: -30, max: 20 }, // inner tip, gun cocked
+  needle: { origin: [-114.0, -13.507, 44.736], dir: [1, 0, 0], min: -110, max: 20 }, // inner tip, gun cocked
   joints: [
     // Swing: the carrier's runners reach the ends of the curved rail.
     { name: 'Swing', unit: '°', min: -13.35, max: 13.35, step: 0.25 / 265 / DEG },
     { name: 'Turntable', unit: '°', min: -30, max: 30, step: 0.25 / 110 / DEG },
     { name: 'Lifter', unit: '°', min: 0, max: 60, step: 0.25 / 60 / DEG },
     { name: 'Platform', unit: '°', min: 0, max: 60, step: 0.25 / 60 / DEG },
-    { name: 'Insertion', unit: 'mm', min: -30, max: 20, step: 0.25 },
+    // Insertion: on the real robot the holder can move back to -110 mm (80 mm beyond the earlier estimate).
+    { name: 'Insertion', unit: 'mm', min: -110, max: 20, step: 0.25 },
   ],
   home: [0, 0, 0, 0, -30], // lowest position: lifter and platform down, needle horizontal
   insertionTravel: 40,
