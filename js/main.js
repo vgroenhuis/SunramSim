@@ -1,8 +1,9 @@
 // SunramSim application: 3D scene, robot control, image views and the biopsy workflow.
 //
-// Frames: the 3D scene is in a room ("world") frame, mm, whose up direction is state.roomUp.
+// Frames: the 3D scene is in a room ("world") frame, mm, with +z up (state.roomUp).
 // The robot base sits in the room at `robotWorld`; an MRI scan (DICOM patient frame, LPS, mm) is
-// placed in the room at `volumePose`. Imaging, targets and plans are kept in LPS; `basePose` is
+// placed in the room at `volumePose`, by default turned so that the patient's up side (from the
+// patient position, state.patientUp in LPS) points to +z. Imaging, targets and plans are kept in LPS; `basePose` is
 // the robot base expressed in LPS, which is what the kinematics and planning use.
 
 import * as THREE from 'three';
@@ -111,7 +112,8 @@ class App {
       plan: null,
       needle: null,
       core: null,
-      roomUp: [0, 1, 0],
+      roomUp: [0, 0, 1],    // room (world) up: fixed
+      patientUp: [0, 1, 0], // patient position: the LPS direction that points up (prone: posterior)
       fire: 0,      // biopsy gun: inner needle (or the whole needle) advance, mm
       fireOuter: 0, // two-stage gun: outer needle advance, mm
     };
@@ -191,13 +193,15 @@ class App {
     el.prepend(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(38, 1, 5, 20000);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f46, 1.6));
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x3a3f46, 1.6);
+    hemi.position.set(0, 0, 1); // sky towards the room's +z (up)
+    this.scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-    sun.position.set(400, 900, 600);
+    sun.position.set(400, -600, 900);
     this.scene.add(sun);
     this.sun = sun;
     const fill = new THREE.DirectionalLight(0xffffff, 0.6);
-    fill.position.set(-600, -200, -400);
+    fill.position.set(-600, 400, -200);
     this.scene.add(fill);
 
     this.robotRoot = new THREE.Group();
@@ -235,6 +239,7 @@ class App {
     this.scene.add(this.framesGroup);
     this.robotRoot.add(this.frames.robot);
     this.patientGroup.add(this.frames.mri);
+    setGroupMatrix(this.frames.mri, { p: [0, 0, 0], R: transpose(this.scanRotation()) });
     this.frames.effector.matrixAutoUpdate = false;
 
     // Objects the gimbal manipulates (room frame).
@@ -393,10 +398,9 @@ class App {
     s.target = null; s.entry = null;
     // Patient position from the DICOM header decides which way is up in the room.
     const pp = (vol.meta.patientPosition || '').toUpperCase();
-    const up = pp.endsWith('P') ? [0, 1, 0] : pp.endsWith('S') ? [0, -1, 0] : pp.includes('DL') ? [-1, 0, 0] : pp.includes('DR') ? [1, 0, 0] : s.roomUp;
+    const up = pp.endsWith('P') ? [0, 1, 0] : pp.endsWith('S') ? [0, -1, 0] : pp.includes('DL') ? [-1, 0, 0] : pp.includes('DR') ? [1, 0, 0] : s.patientUp;
     $('roomUp').value = up.join(',');
-    if (up.join() !== s.roomUp.join()) this.setRoomUp(up);
-    this.placeVolumeInFront();
+    this.setPatientUp(up);
     this.clearProcedure();
     this.updateTargetInfo();
     $('sliceDock').classList.remove('hidden');
@@ -405,27 +409,37 @@ class App {
     this.requestRender();
   }
 
-  /** Change the room's up direction: re-orient camera and robot. */
-  setRoomUp(up) {
-    this.state.roomUp = up;
-    this.makeControls();
-    this.sun.position.set(...add(scale(up, 900), [300, 0, 300]));
-    this.resetRobotPlacement();
-    this.requestRender();
+  /** Patient position (which LPS direction is up): re-orients the scan's default placement. */
+  setPatientUp(up) {
+    this.state.patientUp = up;
+    // The MRI frame is drawn level with the room (z up) at the default placement.
+    setGroupMatrix(this.frames.mri, { p: [0, 0, 0], R: transpose(this.scanRotation()) });
+    this.placeVolumeInFront();
   }
 
-  /** Put the scan (unrotated) ahead of the robot's home needle position. */
+  /** Default scan orientation in the room (LPS -> room): the patient's up side to +z, and the
+   *  patient's x (left-right; head-foot when lying on the side) along the room's x. */
+  scanRotation() {
+    const up = this.state.patientUp;
+    let xr = [1, 0, 0];
+    if (Math.abs(dot(xr, up)) > 0.9) xr = [0, 0, 1];
+    xr = normalize(sub(xr, scale(up, dot(xr, up))));
+    return [xr, cross(up, xr), up]; // rows: room x, y, z in LPS
+  }
+
+  /** Put the scan (in its default orientation) ahead of the robot's home needle position. */
   placeVolumeInFront() {
     const vol = this.state.volume;
     if (!vol) return;
+    const R = this.scanRotation();
     const home = this.robot.needleAt(this.robot.homePlatform, this.robot.homeJoints());
     const tip0 = applyPose(this.robotWorld, home.tip);
     const dir = mulMV(this.robotWorld.R, home.dir);
     const b = vol.bounds();
-    const halfAlong = 0.5 * Math.abs(dot(sub(b[1], b[0]), dir.map(Math.abs)));
+    const halfAlong = 0.5 * Math.abs(dot(sub(b[1], b[0]), mulMV(transpose(R), dir).map(Math.abs)));
     // The scan centre sits a bit more than half its depth ahead of the needle tip at home.
     const centerWorld = add(tip0, scale(dir, halfAlong * 0.55 + 10));
-    this.setVolumePose({ p: sub(centerWorld, vol.center), R: I3() });
+    this.setVolumePose({ p: sub(centerWorld, mulMV(R, vol.center)), R });
   }
 
   setVolumePose(T) {
@@ -1536,8 +1550,7 @@ class App {
     $('showSlices3d').onchange = (e) => { if ($('pvShow')) $('pvShow').checked = e.target.checked; this.requestRender(); };
     $('showObliqueIn3d').onchange = () => this.requestRender();
     $('roomUp').onchange = (e) => {
-      this.setRoomUp(e.target.value.split(',').map(Number));
-      this.placeVolumeInFront();
+      this.setPatientUp(e.target.value.split(',').map(Number));
       this.clearProcedure();
       this.frameCamera();
     };
