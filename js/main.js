@@ -240,6 +240,7 @@ class App {
     this.robotRoot.add(this.frames.robot);
     this.patientGroup.add(this.frames.mri);
     setGroupMatrix(this.frames.mri, { p: [0, 0, 0], R: transpose(this.scanRotation()) });
+    this.updateFrameVisibility();
     this.frames.effector.matrixAutoUpdate = false;
 
     // Objects the gimbal manipulates (room frame).
@@ -361,6 +362,7 @@ class App {
   setVolume(vol) {
     const s = this.state;
     s.volume = vol;
+    this.updateFrameVisibility();
     s.window = { ...vol.autoWindow };
     s.cursor = vol.center;
     const range = vol.max - vol.min;
@@ -939,11 +941,12 @@ class App {
     this.requestRender();
   }
 
-  /** Frames on/off; the frame under an active gimbal is hidden so that it doesn't cover its arrows. */
+  /** Frames on/off; the frame under an active gimbal is hidden so that it doesn't cover its arrows, and
+   *  the MRI frame only shows once a scan is loaded. */
   updateFrameVisibility() {
     const on = this.showFrames !== false;
     const under = { base: 'robot', tip: 'effector' }[this.activeGimbal];
-    for (const [k, f] of Object.entries(this.frames)) f.visible = on && k !== under;
+    for (const [k, f] of Object.entries(this.frames)) f.visible = on && k !== under && (k !== 'mri' || !!this.state.volume);
     this.requestRender();
   }
 
