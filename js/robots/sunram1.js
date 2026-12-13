@@ -2,8 +2,9 @@
 // stepper motors (each pivoting in a ball joint on the base, its rack ending in a ball joint under
 // the platform) plus a seventh stepper on the platform that drives the biopsy needle forward.
 //
-// Robot base frame (mm): origin = centre of the top surface of the base plate, +z up, x/y as in the
-// laser-cutting drawing of the base plate (Delrin_6mm_base_plate_round.cdr).
+// Robot base frame (mm): origin = centre of the top surface of the base plate, +z up, +x along the
+// needle at home (as for every Sunram). That is the base plate drawing
+// (Delrin_6mm_base_plate_round.cdr) and the STEP frame model turned 180° about z.
 //
 // Sources:
 //   - Base ball joints: the six Ø46 housing holes of the base plate drawing (r = 100 mm, every 60°)
@@ -15,16 +16,30 @@
 // PROVISIONAL (to be confirmed): platform ball positions (the STEP mounts are known to be wrong),
 // home pose, stroke limits, ball-joint angle limits, needle axis and motor step size/frequency.
 
-import { DEG, I3, rotZ, mulMV, sub, normalize } from '../core/la.js';
+import { DEG, rotZ, mulMV, sub, normalize } from '../core/la.js';
 import { HexapodNeedleRobot } from './hexapodRobot.js';
 import { SUNRAM1_BASE_PLATE } from './sunram1BasePlate.js';
 import { SUNRAM1_PLATFORM_PLATE } from './sunram1PlatformPlate.js';
+
+// The drawing / STEP frame -> robot base frame: 180° about z, so that +x points along the needle.
+const DRAWING_TO_BASE = 180;
+const fromDrawing = ([x, y, ...rest]) => {
+  const c = Math.cos(DRAWING_TO_BASE * DEG), s = Math.sin(DRAWING_TO_BASE * DEG);
+  return [+(c * x - s * y).toFixed(4), +(s * x + c * y).toFixed(4), ...rest];
+};
+const BASE_PLATE = {
+  ...SUNRAM1_BASE_PLATE,
+  outline: SUNRAM1_BASE_PLATE.outline.map(fromDrawing),
+  circles: SUNRAM1_BASE_PLATE.circles.map(fromDrawing),
+  slots: SUNRAM1_BASE_PLATE.slots.map((poly) => poly.map(fromDrawing)),
+};
 
 const BASE_BALL_Z = 1.0; // base ball centres above the plate top (STEP model; plate is 10 mm there)
 
 // Base ball centres, in leg order. Leg i drives motor i + 1 of the physical robot (the STEP model
 // numbers legs 2/6 and 3/5 the other way round).
-const BASE_JOINTS = [-150, 150, 90, 30, -90, -30].map((a) => [
+// Drawing angles -150, 150, 90, 30, -90, -30, turned to the base frame.
+const BASE_JOINTS = [-150, 150, 90, 30, -90, -30].map((a) => a + DRAWING_TO_BASE).map((a) => [
   100 * Math.cos(a * DEG), 100 * Math.sin(a * DEG), BASE_BALL_Z,
 ]);
 
@@ -45,8 +60,8 @@ const PLATFORM_JOINTS = [
 ];
 
 // Home: platform level with all six legs at the same length (mid-stroke), each arm above the
-// base-ball pair of its legs, the stem arm pointing to -x.
-const HOME_YAW = 180;
+// base-ball pair of its legs, the stem arm (and the needle) pointing to +x.
+const HOME_YAW = 0;
 const LEG_MIN = 75, LEG_MAX = 225;
 const HOME_LEG = (LEG_MIN + LEG_MAX) / 2;
 
@@ -101,11 +116,11 @@ export const sunram1Config = (() => {
     },
     biopsy: { diameter: 5 }, // needle only (about 5 mm; the hole mount's needle hole is 4.5-5 mm): no biopsy gun (yet)
     visual: {
-      basePlate: SUNRAM1_BASE_PLATE,
+      basePlate: BASE_PLATE,
       basePlateRadius: 133,
       basePlateThickness: 6,
       footHeight: 120,
-      feet: { azimuths: [0, 120, 240], radius: 80, width: 50, thickness: 6, height: 120 },
+      feet: { azimuths: [180, 300, 60], radius: 80, width: 50, thickness: 6, height: 120 },
       platformPlate: SUNRAM1_PLATFORM_PLATE,
       platformThickness: 6,
       baseBallRadius: 20,
@@ -126,7 +141,7 @@ export const sunram1Config = (() => {
     // Optional CAD meshes (STL/GLB) per body, exported in the CAD assembly frame at the home
     // configuration. `cadToBase` maps CAD assembly coordinates to the robot base frame.
     cad: {
-      cadToBase: { p: [0, 0, 0], R: I3() },
+      cadToBase: { p: [0, 0, 0], R: rotZ(DRAWING_TO_BASE * DEG) }, // STEP frame model -> base
       parts: {},
     },
   };
