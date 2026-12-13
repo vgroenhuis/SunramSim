@@ -16,6 +16,7 @@ test('Sunram 5: the needle axis of the CAD pose is reproduced', () => {
   // In Sunram5.STEP the cart has swung 1.4182° and the needle runs through the outer base's hole
   // at (x 25, y 39) of the model at zero swing: 25 mm beside the swing axis, 49.2 mm above the floor.
   const fk = robot.fk([1.4182, 0, 0, 0, 0]);
+  fk.tip = fk.tip.map((v, i) => v + robot.baseOrigin[i]); // robot base -> CAD frame
   const a = 1.4182 * DEG;
   // Distance of the needle line from the swing axis, and its direction.
   const sideways = -fk.tip[0] * Math.sin(a) + fk.tip[1] * Math.cos(a);

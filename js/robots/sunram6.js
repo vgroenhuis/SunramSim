@@ -8,7 +8,9 @@
 //   joint 5 (linear)   needle holder sliding along the platform: needle insertion.
 // The holder carries a pneumatic biopsy gun: the inner needle shoots first, then the outer needle.
 //
-// Robot base frame (mm): origin on the floor on the swing axis (the centre of the breast holder),
+// Robot base frame (mm): origin on the floor under the carrier's curved rack (J1, r = 280 mm) at zero
+// swing, +z up, axes as in the CAD frame. The CAD frame has its origin on the floor on the swing axis
+// (the centre of the breast holder), so the swing axis is at x = +280 in the base frame. CAD frame:
 // +z up, +x along the needle at zero joints. Geometry from the SolidWorks model (Sunram6.STEP); the
 // joint axes and the CAD pose's joint values follow from the relative placement of the parts.
 // PROVISIONAL: lifter and platform ranges, motor parameters.
@@ -31,6 +33,7 @@ export const sunram6Config = {
   provisionalNote: 'A prototype that was never finished. Geometry, the swing range and the needles are from the CAD model; the turntable and insertion ranges and the gun strokes are from the CAD model; the lifter and platform ranges and motor parameters are estimates.',
   joint1: 'azimuth',
   turntable: { axis: [-230, 0] },
+  baseOrigin: [-280, 0, 0], // robot base origin in the CAD frame: on the floor under the J1 rack
   axis1: [-318, 0, 25.2],
   axis2: [-248, 0, 25.2],
   flip: ['platform'], // platform positive = its motor moves up the lifter's rack

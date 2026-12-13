@@ -7,7 +7,7 @@ import { add, dist, dot, normalize, mulMV, mulMM, rotZ, DEG } from '../js/core/l
 import { pitch } from '../js/robots/serialRobot.js';
 
 // Joint values of the CAD poses (from the relative placement of the parts) and the inner needle's
-// bevelled tip read from the models' geometry, converted to the robot base frame. The bevel's point
+// bevelled tip read from the models' geometry, in the CAD frame (origin on the swing axis). The bevel's point
 // lies about 1 mm off the needle axis, where the simulator's tip is. The models show the gun's
 // pistons ahead of their cocked places by `cock` mm; the simulator's needle starts cocked.
 // (The platform joints count the other way round from the models: positive moves the motor up the rack.)
@@ -28,7 +28,7 @@ for (const [name, create, qCad, tipCad, cock] of cases) {
   test(`${name}: the CAD pose puts the needle tip where the model has it`, () => {
     assert.ok(robot.check(qCad).ok, JSON.stringify(robot.check(qCad).violations));
     const fk = robot.fk(qCad);
-    const tip = add(fk.tip, fk.dir.map((v) => v * cock));
+    const tip = add(add(fk.tip, robot.baseOrigin), fk.dir.map((v) => v * cock)); // in the CAD frame
     assert.ok(dist(tip, tipCad) < 1.05, `tip ${tip} vs ${tipCad}`);
   });
 
