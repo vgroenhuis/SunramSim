@@ -69,13 +69,13 @@ node tests/make-test-dicom.mjs out-dir    # writes an oblique test DICOM series 
 
 | Frame | Definition |
 |---|---|
-| Room | The 3D scene, mm. "Up" depends on the patient position (prone ⇒ the scan's +Y). |
-| Scan | DICOM patient frame **LPS**, mm, placed in the room by the scan gimbal. Targets and plans live here. |
+| Room | The 3D scene ("world"), mm, +z up. The robot starts with its home needle along +x. |
+| Scan | DICOM patient frame **LPS**, mm, placed in the room by the scan gimbal. Targets and plans live here. By default the scan is turned so that the patient's up side (from the patient position: prone ⇒ posterior, +Y) points to the room's +z, with LPS x along the room's x (lying on the side: LPS z along x). |
 | Robot base | Origin at the centre of the base plate's top surface, +z up; x/y as in the base plate drawing. |
 | Platform | Moving hexapod platform. The pose at home is `homePlatform` in the robot file. |
 | Needle | Tip at zero insertion (`needle.origin`, platform frame), moving along `needle.dir`. |
 
-The 3D view draws four of these frames, with red, green and blue arrows along their x, y and z axes: the room Ψ<sub>w</sub> (world), the robot base Ψ<sub>r</sub>, the scan Ψ<sub>m</sub> (MRI, at the LPS origin) and the end-effector Ψ<sub>e</sub> (at the needle tip, oriented as the platform, as the end-effector gimbal is). "Show coordinate frames" in the Robot panel turns them off. Frames whose origins coincide share one label (for example "Ψ<sub>w</sub>, Ψ<sub>m</sub>" before a scan is placed). While a gimbal is on, the frame under it is hidden, and buttons that would cover its handles move beside its outer ring. The floor grid is fixed in the room, at the floor height of the robot's default placement, so it stays put when the robot is moved or rotated; the scan's outline box moves only with the scan.
+The 3D view draws four of these frames, with red, green and blue arrows along their x, y and z axes: the room Ψ<sub>w</sub> (world), the robot base Ψ<sub>r</sub>, the scan Ψ<sub>m</sub> (MRI, at the LPS origin; for now drawn level with the room, z up, at the default placement, and turning with the scan, rather than along the LPS axes) and the end-effector Ψ<sub>e</sub> (at the needle tip, oriented as the platform, as the end-effector gimbal is). "Show coordinate frames" in the Robot panel turns them off. Frames whose origins coincide share one label (for example "Ψ<sub>w</sub>, Ψ<sub>m</sub>" before a scan is placed). While a gimbal is on, the frame under it is hidden, and buttons that would cover its handles move beside its outer ring. The floor grid is fixed in the room, at the floor height of the robot's default placement, so it stays put when the robot is moved or rotated; the scan's outline box moves only with the scan.
 
 Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-joint centre to platform ball-joint centre) and `d` is the insertion depth (mm).
 
