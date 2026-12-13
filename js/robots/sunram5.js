@@ -12,7 +12,9 @@
 // Joint ranges: each motor may run until its centre reaches the end of its rack (so at least half
 // of the motor still engages the rack), unless parts collide first (see README).
 //
-// Robot base frame (mm): origin on the floor on the swing axis (the centre of the breast holder),
+// Robot base frame (mm): origin on the floor under the cart motor's curved rack (J1, r = 260 mm) at zero
+// swing, +z up, axes as in the CAD frame. The CAD frame has its origin on the floor on the swing axis
+// (the centre of the breast holder), so the swing axis is at x = +260 in the base frame. CAD frame:
 // +z up, +x along the needle at zero swing and pitch. Geometry from the SolidWorks model
 // (Sunram5.STEP), in which the lifter and platform are at zero and the cart has swung 1.42°.
 // The inner and outer needles are Sunram 7's, seated in the blue pistons (inner and outer base) as in
@@ -39,6 +41,7 @@ export const sunram5Config = {
   slide: true,
   flip: ['slide', 'platform'], // slide positive to the right, platform positive = its motor moves up the rack
   // Joint axes at zero joint values (lines along y through these x-z points).
+  baseOrigin: [-260, 0, 0], // robot base origin in the CAD frame: on the floor under the J1 rack
   axis1: [-292.02, 0, 25.2],
   axis2: [-230.02, 0, 25.2],
   needle: {

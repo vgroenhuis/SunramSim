@@ -60,7 +60,8 @@ export class MeshRobotVisual {
       this.groups[name] = g;
       return g;
     };
-    body('base');
+    // The base's mesh is in the CAD frame; the robot base frame may sit elsewhere (cfg.baseOrigin).
+    body('base').position.set(...(robot.baseOrigin || [0, 0, 0]).map((v) => -v));
     for (const name of Object.keys(robot.bodyPoses(robot.homePlatform, robot.homeJoints()))) if (name !== 'holder') body(name);
     const holder = body('holder');
     this.needleGroup = body('needle', holder);

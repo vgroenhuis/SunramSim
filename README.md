@@ -71,7 +71,7 @@ node tests/make-test-dicom.mjs out-dir    # writes an oblique test DICOM series 
 |---|---|
 | Room | The 3D scene ("world"), mm, +z up. The robot starts with its home needle along +x. |
 | Scan | DICOM patient frame **LPS**, mm, placed in the room by the scan gimbal. Targets and plans live here. By default the scan is turned so that the patient's up side (from the patient position: prone ⇒ posterior, +Y) points to the room's +z, with LPS x along the room's x (lying on the side: LPS z along x). |
-| Robot base | Every robot: +z up, +x along the needle at home. Sunram 1: origin at the centre of the base plate's top surface, the base plate drawing and STEP frame model turned 180° about z. Sunram 2–7: as in the robot files (CAD frames). |
+| Robot base | Every robot: +z up, +x along the needle at home. Sunram 1: origin at the centre of the base plate's top surface, the base plate drawing and STEP frame model turned 180° about z. Sunram 5–7: on the floor under the curved J1 rack at zero swing, 260 / 280 / 264 mm from the swing axis (`baseOrigin`; the CAD frames have their origin on the swing axis). Sunram 2–4: as in the robot files (CAD frames). |
 | Platform | The moving part that carries the needle (the hexapod platform for Sunram 1). At home it is level, with +x along the needle (`homePlatform` in the robot file). |
 | Needle | Tip at zero insertion (`needle.origin`, platform frame), moving along `needle.dir`. |
 

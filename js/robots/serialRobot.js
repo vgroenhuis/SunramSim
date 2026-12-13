@@ -14,6 +14,9 @@
 // 'platform') whose displayed value has the opposite sign, so that positive is to the right (slide)
 // or moves the platform's motor up its rack (platform). Body meshes are stored in their
 // zero-joint frames (see tools/export_sunram4_meshes.py and tools/export_sunram5_meshes.py).
+// The geometry (joint axes, meshes) is given in the CAD frame; cfg.baseOrigin (a point in the CAD
+// frame, default its origin) is where the robot base frame sits, with the same axes. Every pose the
+// robot reports or takes (bodyPoses, platform, needle, IK targets) is in the robot base frame.
 
 import { add, sub, scale, normalize, mulMV, mulMM, transpose, I3, DEG } from '../core/la.js';
 
@@ -44,6 +47,7 @@ export class SerialNeedleRobot {
     const flip = new Set(cfg.flip || []);
     this.sgn = { slide: flip.has('slide') ? -1 : 1, plat: flip.has('platform') ? -1 : 1 };
     this.needle = { ...cfg.needle, dir: normalize(cfg.needle.dir) };
+    this.baseOrigin = cfg.baseOrigin || [0, 0, 0];
     this.stepFrequency = cfg.motors.stepFrequency;
     this.homePlatform = this.platformPose(cfg.home);
   }
@@ -75,7 +79,15 @@ export class SerialNeedleRobot {
     return compose(cart, about([cx, cy, 0], yaw(q[this.ix.turn])));
   }
 
+  /** Body poses in the robot base frame. */
   bodyPoses(platform, q) {
+    const out = {};
+    for (const [k, T] of Object.entries(this.cadPoses(q))) out[k] = { p: sub(T.p, this.baseOrigin), R: T.R };
+    return out;
+  }
+
+  /** Body poses in the CAD frame. */
+  cadPoses(q) {
     q = q || this.cfg.home;
     const { lift, plat: ip, ins } = this.ix;
     const turn = this.turntablePose(q);
@@ -142,6 +154,7 @@ export class SerialNeedleRobot {
    * insertion there are up to two solutions; the reachable one closest to the current joints is used.
    */
   ikTip(tip, R, q) {
+    tip = add(tip, this.baseOrigin); // base -> CAD frame, in which the joint geometry is given
     const dir = mulMV(R, [1, 0, 0]);
     const phi = Math.atan2(dir[2], Math.hypot(dir[0], dir[1])) / DEG;
     const heading = Math.atan2(dir[1], dir[0]) / DEG;
