@@ -60,9 +60,9 @@ function setGroupMatrix(obj, T) {
   obj.matrixWorldNeedsUpdate = true;
 }
 
-/** Coordinate frame triad: red, green and blue arrows along the local x, y and z axes, with a label
- *  such as Ψ_w drawn as a sprite of constant screen size next to the origin. Drawn on top of the scene. */
-function makeFrame(sub, length) {
+/** Coordinate frame triad: red, green and blue arrows along the local x, y and z axes, drawn on top of
+ *  the scene. Its label (Ψ_w etc.) is an HTML overlay, see updateFrameLabels. */
+function makeFrame(length) {
   const g = new THREE.Group();
   const axes = [[1, 0, 0, 0xe5484d], [0, 1, 0, 0x30a46c], [0, 0, 1, 0x3e7bfa]];
   for (const [x, y, z, color] of axes) {
@@ -70,23 +70,6 @@ function makeFrame(sub, length) {
     a.traverse((o) => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; } o.renderOrder = 20; });
     g.add(a);
   }
-  const c = document.createElement('canvas');
-  c.width = 128; c.height = 96;
-  const ctx = c.getContext('2d');
-  ctx.font = 'italic 64px "Times New Roman", serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-  ctx.lineWidth = 6;
-  ctx.strokeText('Ψ', 8, 62); ctx.fillText('Ψ', 8, 62);
-  ctx.font = 'italic 40px "Times New Roman", serif';
-  ctx.strokeText(sub, 58, 82); ctx.fillText(sub, 58, 82);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
-  label.scale.set(0.06, 0.045, 1);
-  label.center.set(1.05, 1.05); // up-left of the origin
-  label.renderOrder = 21;
-  g.add(label);
   return g;
 }
 
@@ -244,7 +227,9 @@ class App {
     this.patientGroup.add(this.coreMesh);
 
     // Coordinate frames: world (fixed), robot base, MRI (scan LPS frame) and end-effector (needle tip).
-    this.frames = { world: makeFrame('w', 100), robot: makeFrame('r', 80), mri: makeFrame('m', 80), effector: makeFrame('e', 50) };
+    // World, robot and MRI share one arrow length, so frames that coincide draw as one triad.
+    this.frames = { world: makeFrame(80), robot: makeFrame(80), mri: makeFrame(80), effector: makeFrame(50) };
+    this.frameSubs = { world: 'w', robot: 'r', mri: 'm', effector: 'e' };
     this.framesGroup = new THREE.Group();
     this.framesGroup.add(this.frames.world, this.frames.effector);
     this.scene.add(this.framesGroup);
@@ -935,8 +920,81 @@ class App {
       setStatus(`Drag an arrow to move ${what}, or a ring to rotate it. Esc turns the gimbal off.`);
     }
     this.updateOverlayButtons();
+    this.updateFrameVisibility();
     this.updateGuide();
     this.requestRender();
+  }
+
+  /** Frames on/off; the frame under an active gimbal is hidden so that it doesn't cover its arrows. */
+  updateFrameVisibility() {
+    const on = this.showFrames !== false;
+    const under = { base: 'robot', tip: 'effector' }[this.activeGimbal];
+    for (const [k, f] of Object.entries(this.frames)) f.visible = on && k !== under;
+    this.requestRender();
+  }
+
+  /** Frame labels next to each visible frame origin, joined (Ψw, Ψm) where origins coincide. */
+  updateFrameLabels(w, h) {
+    if (!this.frameLabels) {
+      this.frameLabels = Object.keys(this.frames).map(() => {
+        const el = document.createElement('div');
+        el.className = 'frame-label';
+        $('overlays').appendChild(el);
+        return el;
+      });
+    }
+    const groups = [];
+    for (const [k, f] of Object.entries(this.frames)) {
+      let shown = true;
+      f.traverseAncestors((a) => { if (!a.visible) shown = false; });
+      if (!f.visible || !shown) continue;
+      f.updateMatrixWorld(true);
+      const o = new THREE.Vector3().setFromMatrixPosition(f.matrixWorld);
+      const g = groups.find((q) => q.o.distanceTo(o) < 1);
+      if (g) g.subs.push(this.frameSubs[k]); else groups.push({ o, subs: [this.frameSubs[k]] });
+    }
+    this.frameLabels.forEach((el, i) => {
+      const g = groups[i];
+      const v = g && g.o.clone().project(this.camera);
+      if (!g || v.z > 1 || v.z < -1) { el.style.display = 'none'; return; }
+      el.style.display = '';
+      const html = g.subs.map((t) => `Ψ<sub>${t}</sub>`).join(', ');
+      if (el.innerHTML !== html) el.innerHTML = html;
+      // Just below-left of the origin, whatever the zoom.
+      const x = (v.x + 1) / 2 * w - el.offsetWidth - 3, y = (1 - v.y) / 2 * h + 1;
+      el.style.transform = `translate(${x}px, ${y}px)`;
+    });
+  }
+
+  /** Move buttons that would sit on the active gimbal's handles to just below its outer ring. */
+  keepAnchorsOffGimbal(w, h) {
+    if (!this.activeGimbal) return;
+    const v = this.handles[this.activeGimbal].getWorldPosition(new THREE.Vector3()).project(this.camera);
+    if (v.z > 1 || v.z < -1) return;
+    const cx = (v.x + 1) / 2 * w, cy = (1 - v.y) / 2 * h;
+    // Outer (screen) ring of the rotation gizmo: TransformControls keeps it at a fixed share of the view height.
+    const R = 1.9 * this.gimbal.turn.size * 0.75 / 8 * h / this.camera.zoom + 10;
+    const host = $('view3d').getBoundingClientRect();
+    const moved = [];
+    for (const a of Object.values(this.anchors)) {
+      if (!a.screen || a.el.style.display === 'none') continue;
+      const r = a.el.getBoundingClientRect();
+      const x0 = r.left - host.left, y0 = r.top - host.top;
+      // Nearest point of the button box to the gimbal centre.
+      const nx = Math.min(Math.max(cx, x0), x0 + r.width), ny = Math.min(Math.max(cy, y0), y0 + r.height);
+      if (Math.hypot(nx - cx, ny - cy) <= R) moved.push([a, r]);
+    }
+    if (!moved.length) return;
+    // Stack them beside the outer ring: right of it, or left when there is no room.
+    const wMax = Math.max(...moved.map(([, r]) => r.width));
+    const right = cx + R + wMax + 4 < w;
+    let y = cy - moved.reduce((t, [, r]) => t + r.height + 4, -4) / 2;
+    for (const [a, r] of moved) {
+      const px = right ? cx + R : Math.max(4, cx - R - r.width);
+      const py = Math.min(Math.max(y, 4), h - r.height - 4);
+      a.el.style.transform = `translate(${px}px, ${py}px)`;
+      y += r.height + 4;
+    }
   }
 
   /** Put the gimbal handle on the current pose of whatever it manipulates. */
@@ -1503,8 +1561,8 @@ class App {
     $('cadClear').onclick = () => { this.visual.clearCadPart($('cadBody').value); this.requestRender(); };
     $('showRobot').onchange = (e) => { this.robotRoot.visible = e.target.checked; this.requestRender(); };
     $('showFrames').onchange = (e) => {
-      this.framesGroup.visible = this.frames.robot.visible = this.frames.mri.visible = e.target.checked;
-      this.requestRender();
+      this.showFrames = e.target.checked;
+      this.updateFrameVisibility();
     };
     $('robotGhost').onchange = () => this.applyRobotOpacity();
 
@@ -1596,6 +1654,8 @@ class App {
       a.update(this.camera, w, h);
       if (name === 'volume' && !this.state.volume) a.el.style.display = 'none';
     }
+    this.keepAnchorsOffGimbal(w, h);
+    this.updateFrameLabels(w, h);
     // Pop-ups open beside their button (right, or left when there is no room), vertically centred.
     const place = (pop, anchor) => {
       if (pop.classList.contains('hidden') || pop === this.heldPopover) return;

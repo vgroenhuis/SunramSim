@@ -102,6 +102,11 @@ a { color: var(--accent); }
   background: rgba(20, 24, 29, 0.82); border-color: #45505c; padding: 4px 8px; font-size: 12px; white-space: nowrap; border-radius: 14px;
 }
 .anchor button.active { background: var(--accent); border-color: var(--accent); }
+.frame-label {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; will-change: transform;
+  font: italic 18px "Times New Roman", serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+.frame-label sub { font-size: 12px; }
 .anchor .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); align-self: center; box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
 .popover {
   position: absolute; left: 0; top: 0; pointer-events: auto; width: 290px; background: var(--panel); border: 1px solid var(--border);
