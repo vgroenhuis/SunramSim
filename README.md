@@ -71,8 +71,8 @@ node tests/make-test-dicom.mjs out-dir    # writes an oblique test DICOM series 
 |---|---|
 | Room | The 3D scene ("world"), mm, +z up. The robot starts with its home needle along +x. |
 | Scan | DICOM patient frame **LPS**, mm, placed in the room by the scan gimbal. Targets and plans live here. By default the scan is turned so that the patient's up side (from the patient position: prone ⇒ posterior, +Y) points to the room's +z, with LPS x along the room's x (lying on the side: LPS z along x). |
-| Robot base | Origin at the centre of the base plate's top surface, +z up; x/y as in the base plate drawing. |
-| Platform | Moving hexapod platform. The pose at home is `homePlatform` in the robot file. |
+| Robot base | Every robot: +z up, +x along the needle at home. Sunram 1: origin at the centre of the base plate's top surface, the base plate drawing and STEP frame model turned 180° about z. Sunram 2–7: as in the robot files (CAD frames). |
+| Platform | The moving part that carries the needle (the hexapod platform for Sunram 1). At home it is level, with +x along the needle (`homePlatform` in the robot file). |
 | Needle | Tip at zero insertion (`needle.origin`, platform frame), moving along `needle.dir`. |
 
 The 3D view draws four of these frames, with red, green and blue arrows along their x, y and z axes: the room Ψ<sub>w</sub> (world), the robot base Ψ<sub>r</sub>, the scan Ψ<sub>m</sub> (MRI, at the LPS origin; for now drawn level with the room, z up, at the default placement, and turning with the scan, rather than along the LPS axes) and the end-effector Ψ<sub>e</sub> (at the needle tip, oriented as the platform, as the end-effector gimbal is). "Show coordinate frames" in the Robot panel turns them off. Frames whose origins coincide share one label (for example "Ψ<sub>w</sub>, Ψ<sub>m</sub>" before a scan is placed). While a gimbal is on, the frame under it is hidden, and buttons that would cover its handles move beside its outer ring. The floor grid is fixed in the room, at the floor height of the robot's default placement, so it stays put when the robot is moved or rotated; the scan's outline box moves only with the scan.
@@ -90,6 +90,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The base plate outline and holes, in `js/robots/sunram1BasePlate.js`.
 - The platform plate (`Oct27_Delrin_6mm.cdr`): a three-armed plate whose arms are 120° apart, in `js/robots/sunram1PlatformPlate.js` (generated with `tools/export_sunram1_platform.py`).
 - The home pose: platform level, each arm above the base-ball pair of its two legs, all six legs at 150 mm (mid-stroke).
+- The base frame is the base plate drawing turned 180° about z, so that +x points along the needle at home, as for the other robots.
 - The needle holder parts (`back_holder.STEP`, `biopsy_hole_mount.STEP`), in `models/sunram1/needleHolder.stl` (generated with `tools/export_sunram1_needle_parts.py`). The back holder's socket (18.8 mm outside, 12.8 mm inside) holds the rear of the 12.8 mm needle handle, and the hole mount's countersink takes its front, with the 5 mm needle running through the mount's nozzle (its hole is 4.5–5 mm). Both ride on the insertion carriage. The needle axis is 52.5 mm above the rail, as the back holder sets it; the hole mount stands on an 18.5 mm block so that both line up.
 
 **Still provisional:**
