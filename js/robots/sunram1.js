@@ -37,9 +37,10 @@ const BASE_PLATE = {
 const BASE_BALL_Z = 1.0; // base ball centres above the plate top (STEP model; plate is 10 mm there)
 
 // Base ball centres, in leg order. Leg i drives motor i + 1 of the physical robot (the STEP model
-// numbers legs 2/6 and 3/5 the other way round).
-// Drawing angles -150, 150, 90, 30, -90, -30, turned to the base frame.
-const BASE_JOINTS = [-150, 150, 90, 30, -90, -30].map((a) => a + DRAWING_TO_BASE).map((a) => [
+// numbers the legs differently).
+// Motors 1-6 run clockwise seen from above. Drawing angles -150, 150, 90, 30, -30, -90, turned to
+// the base frame: 30, -30, -90, -150, 150, 90.
+const BASE_JOINTS = [-150, 150, 90, 30, -30, -90].map((a) => a + DRAWING_TO_BASE).map((a) => [
   100 * Math.cos(a * DEG), 100 * Math.sin(a * DEG), BASE_BALL_Z,
 ]);
 
@@ -56,7 +57,7 @@ const armBall = (armDeg, side) => {
 };
 // Legs 1-2 go to the stem arm, 3-4 and 5-6 to the wings; each leg takes the nearer ball of its pair.
 const PLATFORM_JOINTS = [
-  armBall(0, 1), armBall(0, -1), armBall(-120, 1), armBall(-120, -1), armBall(120, -1), armBall(120, 1),
+  armBall(0, 1), armBall(0, -1), armBall(-120, 1), armBall(-120, -1), armBall(120, 1), armBall(120, -1),
 ];
 
 // Home: platform level with all six legs at the same length (mid-stroke), each arm above the
