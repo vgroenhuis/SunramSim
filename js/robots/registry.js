@@ -15,6 +15,7 @@ import { createSunram5 } from './sunram5.js';
 import { createSunram6 } from './sunram6.js';
 import { createSunram7 } from './sunram7.js';
 import { createMamri385 } from './mamri385.js';
+import { createMamri457 } from './mamri457.js';
 
 export const ROBOTS = [
   { id: 'sunram1', name: 'Sunram 1', kind: 'parallel (hexapod + insertion)', create: () => ({ robot: createSunram1(), Visual: HexapodVisual }) },
@@ -25,4 +26,5 @@ export const ROBOTS = [
   { id: 'sunram6', name: 'Sunram 6', kind: 'serial (curved rail, turntable, 2 revolute, insertion; prototype)', create: () => ({ robot: createSunram6(), Visual: MeshRobotVisual }) },
   { id: 'sunram7', name: 'Sunram 7', kind: 'serial (curved rail, turntable, 2 revolute, insertion)', create: () => ({ robot: createSunram7(), Visual: MeshRobotVisual }) },
   { id: 'mamri385', name: 'Mamri385', kind: 'serial arm (6 revolute, insertion)', create: () => ({ robot: createMamri385(), Visual: MeshRobotVisual }) },
+  { id: 'mamri457', name: 'Mamri457', kind: 'serial arm on a turntable (5 revolute, insertion)', create: () => ({ robot: createMamri457(), Visual: MeshRobotVisual }) },
 ];
