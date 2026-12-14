@@ -197,21 +197,24 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 
 ## Mamri385 geometry: status
 
-`js/robots/mamri385.js` holds the parameters. The kinematics are in `js/robots/armRobot.js`. The parts come as STL files with an offset per part (`stl_offsets.json`) that puts each one in its link frame, at the centre of its housing on the joint axes. `tools/export_mamri385_meshes.py` writes them to `models/mamri385/` and also makes a simple needle.
+`js/robots/mamri385.js` holds the parameters. The kinematics are in `js/robots/armRobot.js`. The parts come as STL files with an offset per part (`stl_offsets.json`) that puts each one in its link frame, at the centre of its housing on the joint axes. `tools/export_mamri385_meshes.py` writes them to `models/mamri385/` and also makes a simple needle. It adds small corrections measured from the meshes (circle fits of the bearing seats and bores), so that every frame lies exactly on its joint axes. The J1–J3 bores are 0.35 mm above the given origins. J4's frame is moved 5.71 mm, so that it starts at the elbow centre. The z axes of J5, J6 and the guide are 0.3 mm off in x and y.
 
 - **Chain:** J1 turns the shoulder housing about the vertical axis. J2 (shoulder) turns the upper arm about the housing's y axis, through the same centre. J3 (elbow) sits 150 mm up the upper arm, also about y. J4 rolls the forearm about the elbow housing's z axis. J5 (wrist) sits 150 mm along the forearm, about y. J6 rolls the flange ring about the wrist's z axis. The last joint inserts the needle along the flange's z axis, through the guide. Positive J2, J3 and J5 tilt the arm towards +x. At zero joints the arm stands straight up.
 - **Inverse kinematics:** closed form. Axes 1 and 2 meet in the shoulder, and axes 4–6 meet in the wrist centre. Of the up to eight solutions, the one closest to the current joints is used. The planner keeps J6 at its home value, because rolling about the needle does not move the needle line. The arm holds still while the needle is pushed in through the guide from its retracted place (the tip at the end of the guide's tube).
 - **Home:** J2 20°, J3 70°, other joints 0: the arm bent forward with the needle horizontal along +x.
 
-**From the parts:** the meshes and their link frames, and the 150 mm between the pivots of the upper arm and of the forearm.
+**From the parts:**
+- The meshes and their link frames.
+- 150.00 mm between the pivots of the upper arm and of the forearm.
+- The shoulder axis is 50.00 mm above the floor. The pedestal's column runs through the J1 housing's bore, and the pedestal's motor sits on top of it. The housing's bottom face rests on the pedestal's step at z = 20, and its top face meets the motor at z = 80.
+- The forearm's lower end is the same design as the top of the pedestal: its column runs through the elbow housing.
+- The flange ring's frame is 55.73 mm above the wrist centre: the ring rests on the wrist's output flange.
+- The guide (`Needle.STL`, hidden in the offsets file) rests on the ring's top face, 14.17 mm above the ring's frame. The tip at zero insertion is at the end of the guide's tube, 48.67 mm above the ring's frame.
 
 **Still estimates:**
-- Shoulder centre 150 mm above the floor: the shoulder housing resting on the pedestal.
-- Flange ring frame 56 mm above the wrist centre: the ring resting on the wrist's output flange.
-- The guide (`Needle.STL`, hidden in the offsets file) on top of the flange ring, 14 mm above the ring's frame. The tip at zero insertion is at the end of the guide's tube, 48.5 mm above the ring's frame.
 - The needle (14G, 150 mm long), the 0–100 mm insertion range, joint ranges (J1, J4, J6 ±170°, J2 ±100°, J3 ±135°, J5 ±120°), and the motor step (0.5°) and step rate.
 - No collision checks between the links.
-- Colours: like the photo (resin links, purple guide).
+- Colours: resin links like the photo, each a slightly different shade; purple guide.
 
 ### CAD meshes
 
