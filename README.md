@@ -234,16 +234,15 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - **Chain:** J1 turns the turntable's disc (with its RC-38 motor and reduction gear) about the vertical axis; the arm's base sits on the disc. J2 (shoulder) turns link 1 about the base's y axis, J3 (elbow) link 2 150 mm further up, J4 (wrist) link 3 another 150 mm up, all about y. J5 rolls the flange about link 3's z axis. The last joint inserts the needle along the end-effector's needle line. At zero joints the arm stands straight up.
 - **Five axes:** the three pitch axes are parallel, so the flange's axis always lies in the arm's vertical plane. With the needle across the roll axis (the motorized needle, the default here) every needle line in the workspace can be reached: the roll turns the needle out of the arm's plane. With the needle along the roll axis (no end-effector, or the guide) the needle line must lie in a vertical plane through the yaw axis; the planner then turns the requested direction into the plane through the target, and the End-effector pose sliders and gimbal keep only the needle direction, not the roll about it.
 - **Inverse kinematics:** for a yaw angle, the needle direction fixes the flange roll (two ways) and the sum of the three pitch angles; the yaw is the one that puts the wrist in the arm's plane (a 1-D root search), and the shoulder and elbow follow from the planar two-link solution (elbow up or down). The IK configuration checkboxes are *Shoulder flipped*, *Elbow down* and *Flange flipped* (J5 beyond ±90°).
-- **Home:** all joints 0, the arm straight up: the flange face is 457 mm above the floor. **Ready pose:** J2 20°, J3 70°; with the motorized needle also J4 −90°, so that the flange faces up and the needle is level along +x.
+- **Home:** all joints 0, the arm straight up: the flange face is 457 mm above the floor. **Ready pose:** J2 20°, J3 70°; with the motorized needle J2 10°, J3 60°, J4 −70°, so that the flange faces up and the needle is level along +x.
 
 **From the parts:**
 - The turntable's disc top is 30 mm above the floor (its feet). The arm's base plate (41 mm below the shoulder axis) sits on it turned 90°, so that its bolt holes meet the disc's 25 mm hole grid and the plate clears the motor: the shoulder axis is 71 mm above the floor.
 - 150 mm between the pivots of link 1, and of link 2; the flange face is 86 mm above the wrist axis: 71 + 150 + 150 + 86 = 457.
-- Colours: black turntable housing, grey top ring (with the eight lugs), white disc, white motor on a yellow plate, blue arm base and wrist, grey link 1, dark blue link 2, white flange.
+- Colours: black turntable housing, grey top ring (with the eight lugs), white disc, white motor on a yellow plate, blue arm base and wrist, dark grey link 1, dark blue link 2, white flange.
 
 **Still estimates:**
-- J2 cannot tilt backwards (construction): 0 to 100°; the upper limit is an estimate.
-- Joint ranges (J1 ±170°, J3 ±135°, J4 ±130°, J5 ±200°), the needle and the 0–100 mm insertion range, the motor step (0.5°) and step rate, and which of the 8 steppers drives which joint.
+- Given: J2 cannot tilt backwards (0°), J3 down to −40°, J4 −72° to +95°. Estimates: the upper limits of J2 (100°) and J3 (135°), J1 ±170°, J5 ±200°, the needle and the 0–100 mm insertion range, the motor step (0.5°) and step rate, and which of the 8 steppers drives which joint.
 - No collision checks between the links.
 
 ### CAD meshes

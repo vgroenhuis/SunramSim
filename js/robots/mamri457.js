@@ -9,16 +9,16 @@
 // axis) sits on it, so the shoulder axis is 71 mm above the floor; 150 mm between the pivots of link 1
 // and of link 2; the flange face is 86 mm above the wrist axis: 71 + 150 + 150 + 86 = 457 mm at home.
 // The flange has the Mamri385's 8 holes at r = 25 mm, so its end-effectors fit.
-// PROVISIONAL: the joint ranges, the needle and its insertion range, the motor parameters.
+// PROVISIONAL: J1 and J5 ranges and the upper limits of J2 and J3, the needle and its insertion range, the motor parameters.
 
 import { Arm5NeedleRobot } from './arm5Robot.js';
 import { NEEDLE_STYLE } from './styles.js';
 
 // Colours: black turntable housing, grey top ring and white disc, white motor on a yellow plate, blue
-// arm base and wrist, grey link 1, dark blue link 2, white flange.
+// arm base and wrist, dark grey link 1, dark blue link 2, white flange.
 const mat = (color, roughness = 0.5) => ({ color, roughness });
 const BLACK = mat(0x2e2f33), WHITE = mat(0xeeeeea), BLUE = mat(0x2456c8, 0.45), BLUE2 = mat(0x2a62d8, 0.45);
-const GRAY = mat(0x9a9ca1), DARKBLUE = mat(0x1b2f6b, 0.45);
+const GRAY = mat(0x9a9ca1), DARKGRAY = mat(0x5f6166), DARKBLUE = mat(0x1b2f6b, 0.45);
 const YELLOW = mat(0xf2c21b), PURPLE = mat(0x7a4bc4, 0.45), MOUNT = mat(0x8fb08a), GREEN = mat(0x2f5d34);
 const STEP = 0.5; // degrees per motor step (provisional)
 const EE = '../mamri385/'; // the end-effectors' meshes (shared with the Mamri385)
@@ -43,7 +43,7 @@ export const mamri457Config = {
       label: 'Motorized needle (rack)',
       bodies: ['eeMount'],
       needle: { origin: [30, 0, 43], dir: [1, 0, 0] },
-      ready: [0, 20, 70, -90, 0, 0], // flange facing up, needle level along +x
+      ready: [0, 10, 60, -70, 0, 0], // flange facing up, needle level along +x
     },
   },
   // With five axes only a needle across the roll axis reaches every needle line: mounted by default.
@@ -54,8 +54,8 @@ export const mamri457Config = {
   joints: [
     { name: 'J1 yaw', unit: '°', min: -170, max: 170, step: STEP },
     { name: 'J2 shoulder', unit: '°', min: 0, max: 100, step: STEP }, // cannot tilt backwards (construction)
-    { name: 'J3 elbow', unit: '°', min: -135, max: 135, step: STEP },
-    { name: 'J4 wrist', unit: '°', min: -130, max: 130, step: STEP },
+    { name: 'J3 elbow', unit: '°', min: -40, max: 135, step: STEP },
+    { name: 'J4 wrist', unit: '°', min: -72, max: 95, step: STEP },
     { name: 'J5 flange roll', unit: '°', min: -200, max: 200, step: STEP },
     { name: 'Insertion', unit: 'mm', min: 0, max: 100, step: 0.25 },
   ],
@@ -77,7 +77,7 @@ export const mamri457Config = {
       { file: 'ttMotor', body: 'turntable', style: WHITE },
       { file: 'ttGear', body: 'turntable', style: YELLOW },
       { file: 'base', body: 'j1', style: BLUE },
-      { file: 'link1', body: 'j2', style: GRAY },
+      { file: 'link1', body: 'j2', style: DARKGRAY },
       { file: 'link2', body: 'j3', style: DARKBLUE },
       { file: 'link3', body: 'j4', style: BLUE2 },
       { file: 'flange', body: 'j5', style: WHITE },
