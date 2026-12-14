@@ -19,7 +19,7 @@
 // Body meshes (base, j1 ... j6, guide, needle) are stored in their own link frames
 // (tools/export_mamri385_meshes.py).
 
-import { add, sub, scale, normalize, mulMV, mulMM, transpose, rotY, rotZ, I3, DEG } from '../core/la.js';
+import { add, sub, scale, normalize, mulMV, mulMM, transpose, rotY, rotZ, rotBetween, I3, DEG } from '../core/la.js';
 
 const compose = (A, B) => ({ p: add(A.p, mulMV(A.R, B.p)), R: mulMM(A.R, B.R) });
 const up = (d) => ({ p: [0, 0, d], R: I3() });
@@ -35,23 +35,29 @@ export class ArmNeedleRobot {
     this.baseOrigin = cfg.baseOrigin || [0, 0, 0];
     this.stepFrequency = cfg.motors.stepFrequency;
     this.ins = 6;
-    this.setEndEffector(false);
+    this.setEndEffector(null);
     this.homePlatform = this.platformPose(cfg.home);
-    // Ready pose: the working pose with the needle level, from which the app places the robot and
-    // the scan and seeds the planner (home is the straight-up zero pose).
-    this.readyPlatform = this.platformPose(this.readyJoints());
   }
 
+  /** End-effectors that can be mounted on the flange: [[id, label], ...] (cfg.endEffectors). */
+  get endEffectorOptions() { return Object.entries(this.cfg.endEffectors || {}).map(([id, e]) => [id, e.label]); }
+
   /**
-   * Mount or remove the end-effector (cfg.endEffector). Without it the needle line starts at the
-   * flange face (the flange frame's origin) rather than at the end of the guide's tube.
+   * Mount an end-effector (an id in cfg.endEffectors) or, with null, none. Each one sets the needle
+   * line (tip at zero insertion and direction, flange frame) and its own ready pose. Without one the
+   * needle line starts at the flange face (the flange frame's origin) and runs along the J6 axis.
    */
-  setEndEffector(on) {
-    const ee = this.cfg.endEffector;
-    if (!ee) return;
-    this.endEffectorMounted = on;
-    this.needle.origin = [0, 0, on ? this.cfg.needle.origin[2] : 0];
+  setEndEffector(id) {
+    const ee = this.cfg.endEffectors?.[id] || null;
+    this.endEffector = ee ? id : null;
+    const n = ee?.needle || { origin: [0, 0, 0], dir: [0, 0, 1] };
+    this.needle.origin = [...n.origin];
+    this.needle.dir = normalize(n.dir);
   }
+
+  /** Ready pose: the working pose with the needle level (along +x), from which the app places the
+   *  robot and the scan and seeds the planner (home is the straight-up zero pose). */
+  get readyPlatform() { return this.platformPose(this.readyJoints()); }
 
   get dof() { return this.joints.length; }
   get hasInsertionJoint() { return true; }
@@ -59,7 +65,7 @@ export class ArmNeedleRobot {
   insertion(q) { return q[this.ins]; }
   retracted(q) { const r = [...q]; r[this.ins] = this.needle.min; return r; }
   homeJoints() { return [...this.cfg.home]; }
-  readyJoints() { return [...(this.cfg.ready || this.cfg.home)]; }
+  readyJoints() { return [...(this.cfg.endEffectors?.[this.endEffector]?.ready || this.cfg.ready || this.cfg.home)]; }
 
   // ---- Forward kinematics -----------------------------------------------------------------------
   /** Link frames j1 ... j6 in the robot base frame. */
@@ -78,10 +84,12 @@ export class ArmNeedleRobot {
   bodyPoses(platform, q) {
     q = q || this.cfg.home;
     const L = this.linkPoses(q);
-    // The J6 ring's mesh frame sits cfg.ringFrame along z from the flange face; the end-effector's
-    // bodies are stored in the flange frame.
-    const ee = Object.fromEntries((this.cfg.endEffector?.bodies || []).map((b) => [b, L.j6]));
-    return { ...L, j6: compose(L.j6, up(this.cfg.ringFrame || 0)), ...ee, holder: compose(L.j6, up(q[this.ins])) };
+    // The J6 ring's mesh frame sits cfg.ringFrame along z from the flange face; the end-effectors'
+    // fixed bodies are stored in the flange frame. The needle holder moves along the needle.
+    const fixed = Object.values(this.cfg.endEffectors || {}).flatMap((e) => e.bodies || []);
+    const ee = Object.fromEntries(fixed.map((b) => [b, L.j6]));
+    const holder = compose(L.j6, { p: scale(this.needle.dir, q[this.ins]), R: I3() });
+    return { ...L, j6: compose(L.j6, up(this.cfg.ringFrame || 0)), ...ee, holder };
   }
 
   platformPose(q) {
@@ -193,38 +201,48 @@ export class ArmNeedleRobot {
   }
 
   /** Flange position for the needle tip at `tip` along `dir` at insertion d. */
-  flangeFor(tip, dir, d) {
-    return sub(tip, scale(dir, this.needle.origin[2] + d));
+  /** Flange position that puts the needle tip at `tip` at insertion d, with the flange orientation R. */
+  flangeFor(tip, R, d) {
+    return sub(tip, mulMV(R, add(this.needle.origin, scale(this.needle.dir, d))));
+  }
+
+  /** Whether the needle runs along the flange's axis (J6), so that the flange roll does not move it. */
+  get needleOnAxis() {
+    const o = this.needle.origin, n = this.needle.dir;
+    return Math.abs(n[2]) > 1 - 1e-9 && Math.hypot(o[0], o[1]) < 1e-9;
   }
 
   /**
-   * Joints that put the needle tip at `tip` with the flange orientation R (needle along R's z
-   * axis), keeping the current insertion.
+   * Joints that put the needle tip at `tip` with the flange orientation R, keeping the current
+   * insertion.
    */
   ikTip(tip, R, q) {
     const d = q[this.ins];
-    const dir = mulMV(R, this.needle.dir);
-    return this.solve(this.flangeFor(tip, dir, d), R, null, d, q);
+    return this.solve(this.flangeFor(tip, R, d), R, null, d, q);
   }
 
   poseForTip(tip, R, q) { return this.ikTip(tip, R, q).platform; }
 
+  /** Flange orientation with the needle along `dir`: the ready pose's, turned the shortest way. */
   orientationForDirection(dir) {
-    dir = normalize(dir);
-    return mulMM(RZ(Math.atan2(dir[1], dir[0]) / DEG), RY(Math.atan2(Math.hypot(dir[0], dir[1]), dir[2]) / DEG));
+    const R0 = this.readyPlatform.R;
+    return mulMM(rotBetween(mulMV(R0, this.needle.dir), normalize(dir)), R0);
   }
 
   /**
    * Plan an insertion ending with the needle tip at `target` along `dir`. The arm holds still with
-   * the needle retracted to the guide, then the insertion joint pushes it in by `depth` (default
-   * cfg.insertionTravel) mm. The flange roll (joint 6) stays at its ready value: it does not move the
-   * needle line.
+   * the needle retracted, then the insertion joint pushes it in by `depth` (default
+   * cfg.insertionTravel) mm. With the needle on the J6 axis the flange roll stays at its ready value
+   * (it does not move the needle line); otherwise the flange takes the ready orientation turned the
+   * shortest way onto the needle direction.
    */
   planNeedle(target, dir, { depth = null } = {}) {
     dir = normalize(dir);
     const travel = Math.min(depth ?? this.cfg.insertionTravel, this.needle.max - this.needle.min);
     const d = this.needle.min + travel;
-    const fin = this.solve(this.flangeFor(target, dir, d), null, dir, d, this.readyJoints());
+    const fin = this.needleOnAxis
+      ? this.solve(sub(target, scale(dir, this.needle.origin[2] + d)), null, dir, d, this.readyJoints())
+      : (() => { const R = this.orientationForDirection(dir); return this.solve(this.flangeFor(target, R, d), R, null, d, this.readyJoints()); })();
     const qRetracted = [...fin.q];
     qRetracted[this.ins] = this.needle.min;
     return {

@@ -108,7 +108,9 @@ export class MeshRobotVisual {
     await Promise.all(this.parts.map(async (part) => {
       try {
         const geom = smoothNormals(await loader.loadAsync(`${dir}${part.file}.stl`));
-        this.groups[part.body].add(new THREE.Mesh(geom, part.material));
+        part.mesh = new THREE.Mesh(geom, part.material);
+        if (part.endEffector) part.mesh.visible = part.endEffector === this.endEffector;
+        this.groups[part.body].add(part.mesh);
       } catch (e) {
         console.warn(`${this.robot.cfg.name} mesh ${part.file} not loaded`, e);
       }
@@ -122,11 +124,12 @@ export class MeshRobotVisual {
     this.legMaterials.forEach((mats, k) => mats.forEach((m) => m.emissive.setHex(bad.has(k) ? ERROR_GLOW : m.userData.emissive0)));
   }
 
-  /** Show or hide the end-effector's bodies (cfg.endEffector.bodies) and the needle. */
-  setEndEffector(on) {
-    for (const name of this.robot.cfg.endEffector?.bodies || []) if (this.groups[name]) this.groups[name].visible = on;
-    this.needleGroup.visible = on;
-    this.outerGroup.visible = on;
+  /** Show the parts of end-effector `id` (parts tagged with `endEffector: id`), or none for null. */
+  setEndEffector(id) {
+    this.endEffector = id || null;
+    for (const part of this.parts) if (part.endEffector && part.mesh) part.mesh.visible = part.endEffector === this.endEffector;
+    this.needleGroup.visible = !!this.endEffector;
+    this.outerGroup.visible = !!this.endEffector;
   }
 
   /** Biopsy firing: the (inner) needle advances by `offset` mm in the holder, the outer needle by `outerOffset`. */
