@@ -10,8 +10,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   add, sub, scale, dot, cross, norm, normalize, dist, mulMV, mulMM, transpose, fromRPY, toRPY, rotZ, rotY,
-  poseToMatrix4Array, applyPose, invertPose, composePose, I3, DEG,
+  poseToMatrix4Array, applyPose, invertPose, composePose, I3, DEG, rotBetween,
 } from './core/la.js';
+import { nearestReachable, insertionJoints } from './core/nearestPose.js';
 import { ROBOTS } from './robots/registry.js';
 import { HexapodNeedleRobot } from './robots/hexapodRobot.js';
 import { createBreastPhantom } from './imaging/phantom.js';
@@ -525,6 +526,8 @@ class App {
     const { robot, Visual } = def.create();
     this.robot = robot;
     if (this.visual) this.robotRoot.remove(this.visual.root);
+    this.dropGoalGhost();
+    this.cartGoal = null;
     this.visual = new Visual(robot);
     this.robotRoot.add(this.visual.root);
     // Exchangeable end-effectors (Mamri385): the selector shows for robots that have them.
@@ -645,6 +648,7 @@ class App {
     const id = $('endEffector').value || null;
     this.robot.setEndEffector(id);
     this.visual.setEndEffector?.(id);
+    this.dropGoalGhost();
     this.requestRender?.();
   }
 
@@ -726,7 +730,9 @@ class App {
     this.updateNeedleWorld();
     this.syncJointUI();
     this.syncBranchUI();
-    if (!fromCartesian) this.syncCartesianUI();
+    // Moved by anything but the Cartesian setpoint: the setpoint follows the robot.
+    if (!fromCartesian) { this.cartGoal = null; this.syncCartesianUI(); }
+    this.updateGoalGhost();
     this.updateReadouts();
     if (this.activeGimbal === 'tip' && !this.gimbal.dragging) this.syncHandles();
     this.requestRender();
@@ -985,48 +991,177 @@ class App {
     await this.moveJoints(ik.q, { label: 'Changing configuration' });
   }
 
-  cartesianFromState() {
-    const nb = this.robot.needleAt(this.platform, this.q);
-    const Rrel = mulMM(this.platform.R, transpose(this.cartesianRef.R));
-    const rpy = toRPY(Rrel).map((a) => a / DEG);
-    return { x: nb.tip[0], y: nb.tip[1], z: nb.tip[2], roll: rpy[0], pitch: rpy[1], yaw: rpy[2] };
+  /** Cartesian slider values (tip position, roll/pitch/yaw from the reference) for a tip pose. */
+  cartesianOf(tip, R) {
+    const rpy = toRPY(mulMM(R, transpose(this.cartesianRef.R))).map((a) => a / DEG);
+    return { x: tip[0], y: tip[1], z: tip[2], roll: rpy[0], pitch: rpy[1], yaw: rpy[2] };
   }
 
-  syncCartesianUI() {
+  cartesianFromState() {
+    return this.cartesianOf(this.robot.needleAt(this.platform, this.q).tip, this.platform.R);
+  }
+
+  /** Show a tip pose (the robot's own, or the setpoint) on the Cartesian sliders. */
+  syncCartesianUI(goal = null) {
     if (!this.cartRows) return;
-    const c = this.cartesianFromState();
+    const c = goal ? this.cartesianOf(goal.tip, goal.R) : this.cartesianFromState();
     for (const [k, r] of Object.entries(this.cartRows)) {
       r.range.value = c[k];
       r.numIn.value = c[k].toFixed(2);
     }
   }
 
+  /** The Cartesian sliders are the setpoint; the robot follows it (at most once per frame). */
   onCartesianInput() {
     const v = Object.fromEntries(Object.entries(this.cartRows).map(([k, r]) => [k, Number(r.numIn.value)]));
     const R = mulMM(fromRPY(v.roll * DEG, v.pitch * DEG, v.yaw * DEG), this.cartesianRef.R);
-    this.commandTipPose([v.x, v.y, v.z], R, true);
+    this.setTipGoal({ tip: [v.x, v.y, v.z], R }, { fromSliders: true });
   }
 
-  /** Inverse kinematics for a needle-tip pose in the base frame; applies it if feasible. */
-  commandTipPose(tip, R, fromCartesian = false) {
+  setTipGoal(goal, { fromSliders = false } = {}) {
+    this.cartGoal = goal;
+    if (!fromSliders) this.syncCartesianUI(goal);
+    if (this.goalFrame) return;
+    this.goalFrame = requestAnimationFrame(() => {
+      this.goalFrame = null;
+      if (this.cartGoal) this.commandTipPose(this.cartGoal.tip, this.cartGoal.R, true);
+    });
+  }
+
+  /**
+   * Inverse kinematics for a needle-tip pose in the base frame. With `asSetpoint` (Cartesian sliders,
+   * tip gimbal) an unreachable pose stays the setpoint and the robot goes to the nearest reachable pose.
+   */
+  commandTipPose(tip, R, asSetpoint = false) {
     if (this.motion) this.motion.cancel();
     // Robots with fewer degrees of freedom solve the tip pose themselves (Sunram 4: incl. insertion).
     const ik = this.robot.ikTip ? this.robot.ikTip(tip, R, this.q) : this.robot.inverse(this.robot.poseForTip(tip, R, this.q), this.q);
     const st = $('ikStatus');
     if (!ik.ok) {
-      st.innerHTML = `<span class="bad">Unreachable:</span> ${describeViolations(ik.violations, this.robot)}`;
-      setStatus(`IK: pose not reachable — ${describeViolations(ik.violations, this.robot)}`, true);
-      if (fromCartesian) this.syncCartesianUI();
+      const why = describeViolations(ik.violations, this.robot);
+      if (!asSetpoint) {
+        st.innerHTML = `<span class="bad">Unreachable:</span> ${why}`;
+        setStatus(`IK: pose not reachable — ${why}`, true);
+        return false;
+      }
+      this.cartGoal = { tip, R };
+      const near = nearestReachable(this.robot, this.cartGoal, this.q, { platform0: this.platform });
+      let q = near.q;
+      if ($('quantize').checked) q = this.robot.quantize(q);
+      if (near.improved) this.applyJoints(q, { fromCartesian: true });
+      else this.updateGoalGhost();
+      const off = `${near.posErr.toFixed(1)} mm, ${(near.angErr / DEG).toFixed(1)}° from the setpoint`;
+      st.innerHTML = `<span class="bad">Setpoint unreachable</span> (${why}) · robot at the nearest reachable pose, ${off}`;
+      setStatus(`Setpoint not reachable — robot moved to the nearest reachable pose, ${off}.`, true);
       return false;
     }
     let q = ik.q;
     if ($('quantize').checked) q = this.robot.quantize(q);
-    this.applyJoints(q, { fromCartesian });
-    // With fewer than six actuators the robot fixes some of the pose itself (Sunram 2: the roll).
-    if (fromCartesian && this.robot.legCount < 6) this.syncCartesianUI();
+    this.cartGoal = asSetpoint ? { tip, R } : null;
+    this.applyJoints(q, { fromCartesian: true });
+    // With fewer than six actuators the robot fixes some of the pose itself (Sunram 2: the roll);
+    // the setpoint takes it over.
+    if (this.robot.legCount < 6 || !asSetpoint) {
+      if (asSetpoint) this.cartGoal = { tip: this.robot.needleAt(this.platform, this.q).tip, R: this.platform.R };
+      this.syncCartesianUI(this.cartGoal);
+      this.updateGoalGhost();
+    }
     st.innerHTML = `<span class="ok">Reachable</span> · joint margin ${(ik.margin * 100).toFixed(0)}%`;
     setStatus('IK solution applied.');
     return true;
+  }
+
+  // ---------------------------------------------------------------- setpoint ghost -----------
+  /**
+   * Semi-transparent copy of the parts that move with the needle (platform / flange, end-effector,
+   * needle), drawn at the Cartesian setpoint while the robot cannot reach it.
+   */
+  dropGoalGhost() {
+    if (this.goalGhost) this.robotRoot.remove(this.goalGhost);
+    this.goalGhost = null;
+  }
+
+  buildGoalGhost() {
+    this.dropGoalGhost();
+    if (!this.visual || !this.robot) return;
+    const live = this.rigidVisualParts();
+    if (!live.length) return;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x7fd4ff, emissive: 0x0d3550, transparent: true, opacity: 0.3, depthWrite: false, roughness: 0.6 });
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.4 });
+    const g = new THREE.Group();
+    g.name = 'Setpoint ghost';
+    g.matrixAutoUpdate = false;
+    g.visible = false;
+    this.goalGhostParts = live.map((obj) => {
+      const c = obj.clone(true);
+      const drop = [];
+      c.traverse((o) => {
+        if (o.isSprite) drop.push(o);
+        else if (o.isMesh) { o.material = mat; o.renderOrder = 2; } else if (o.isLine) o.material = lineMat;
+      });
+      for (const o of drop) o.parent?.remove(o);
+      g.add(c);
+      return [obj, c];
+    });
+    this.goalGhost = g;
+    this.robotRoot.add(g);
+  }
+
+  /** Top-level parts of the robot visual that move rigidly with the platform (found by moving the joints a little). */
+  rigidVisualParts() {
+    const robot = this.robot, q0 = this.q, P0 = this.platform;
+    const keep = new Set(insertionJoints(robot, q0));
+    const read = () => this.visual.root.children.map((c) => { if (c.matrixAutoUpdate) c.updateMatrix(); return c.matrix.clone(); });
+    const rel = (P, Ms) => { const inv = new THREE.Matrix4().fromArray(poseToMatrix4Array(P)).invert(); return Ms.map((M) => inv.clone().multiply(M)); };
+    const show = (q, platform) => this.visual.update({ platform, q, legDirs: robot.inverse(platform, q).legDirs });
+    let found = [];
+    for (const f of [0.03, 0.01, 0.003]) {
+      const q1 = q0.map((v, i) => {
+        if (keep.has(i)) return v;
+        const j = robot.joints[i], d = f * (j.max - j.min);
+        return v + (v + d <= j.max ? d : -d);
+      });
+      const fk = robot.fk(q1, P0);
+      if (!fk.ok) continue;
+      const A = rel(P0, read());
+      show(q1, fk.platform);
+      const B = rel(fk.platform, read());
+      show(q0, P0);
+      found = this.visual.root.children.filter((c, k) => A[k].elements.every((v, e) => Math.abs(v - B[k].elements[e]) < 1e-4 * (e >= 12 ? 100 : 1)));
+      break;
+    }
+    return found;
+  }
+
+  /** Place the setpoint ghost; it shows only while the robot is away from the setpoint. */
+  updateGoalGhost() {
+    const goal = this.cartGoal;
+    if (!goal && !this.goalGhost?.visible) return;
+    const nb = this.robot.needleAt(this.platform, this.q);
+    let R = goal?.R;
+    // Robots that set the roll about the needle themselves: only the needle direction is the goal.
+    if (goal && this.robot.legCount < 6) R = mulMM(rotBetween(nb.dir, mulMV(goal.R, this.robot.needle.dir)), this.platform.R);
+    const off = goal ? Math.max(dist(goal.tip, nb.tip), 100 * Math.acos(Math.min(1, dot(nb.dir, mulMV(R, this.robot.needle.dir))))) : 0;
+    const want = !!goal && off > 0.3 && $('showRobot').checked;
+    // Built when it appears, so that it has the parts (end-effector, CAD meshes) shown right now.
+    if (want && !this.goalGhost?.visible) this.buildGoalGhost();
+    const g = this.goalGhost;
+    if (!g) return;
+    g.visible = want;
+    if (want) {
+      // Move the parts by the rigid transform that takes the needle tip to the setpoint.
+      const P = this.platform;
+      const tipLocal = mulMV(transpose(P.R), sub(nb.tip, P.p));
+      const Pg = { p: sub(goal.tip, mulMV(R, tipLocal)), R };
+      setGroupMatrix(g, composePose(Pg, invertPose(P)));
+      for (const [obj, c] of this.goalGhostParts) {
+        if (obj.matrixAutoUpdate) obj.updateMatrix();
+        c.matrixAutoUpdate = false;
+        c.matrix.copy(obj.matrix);
+        c.matrixWorldNeedsUpdate = true;
+      }
+    }
+    this.requestRender();
   }
 
   updateReadouts() {
@@ -1184,7 +1319,7 @@ class App {
       if (this.state.plan || this.state.core) this.clearProcedure();
     } else if (g === 'tip') {
       const T = composePose(invertPose(this.robotWorld), objectPose(this.handles.tip));
-      this.commandTipPose(T.p, T.R);
+      this.setTipGoal({ tip: T.p, R: T.R });
     } else if (g === 'volume') {
       const H = objectPose(this.handles.volume);
       this.setVolumePose({ p: sub(H.p, mulMV(H.R, this.state.volume.center)), R: H.R });

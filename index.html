@@ -117,7 +117,7 @@
         <details class="panel" data-panel="cartesian">
           <summary>End-effector pose</summary>
           <div class="panel-body">
-            <p class="hint">Needle tip pose in the robot base frame. Rotations are about the needle tip. Unreachable poses are rejected and the limiting joints are listed.</p>
+            <p class="hint">Needle tip pose in the robot base frame. Rotations are about the needle tip. The sliders set the desired pose (setpoint). If it is out of reach, the robot goes to the nearest reachable pose, the setpoint is drawn semi-transparent and the limiting joints are listed.</p>
             <div id="cartSliders"></div>
             <div id="ikBranch" class="hidden" title="Inverse kinematics configuration: the arm has up to eight joint solutions for one pose. Shows the current one; switch to move to another.">IK configuration:</div>
             <div id="ikStatus" class="info"></div>

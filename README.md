@@ -37,7 +37,7 @@ one at a time, with a button to switch. Esc turns the gimbal off.
 Features:
 
 - **Joint control**: every motor's position. They can optionally snap to the motor step size ("Discrete motor steps", off by default).
-- **End-effector control**: inverse kinematics for the needle-tip pose, by sliders or the gimbal.
+- **End-effector control**: inverse kinematics for the needle-tip pose, by sliders or the gimbal. The sliders and gimbal set a desired pose (setpoint); when it is out of reach the robot moves to the nearest reachable pose (damped least squares from the current joints, within the joint limits) and the setpoint is drawn as a semi-transparent copy of the end-effector.
 - **Reachable workspace** (Robot panel): needle-tip positions as points coloured by height (blue low, red high). *Any needle direction*: joint values within their ranges, insertion included, that pass the robot's own checks (40 000 points): mostly random steps from poses already found valid, so that parallel robots (whose random leg lengths rarely fit together) fill their workspace too, plus uniform samples of the joint ranges. *Current needle direction*: those of them that the planner can also reach with the needle along its current direction (5 000 points; slower, as each one needs an IK solution). *Update* samples again, for example after moving the needle.
 - **Image data**: a DICOM series (files, folder, or drag-and-drop) or the built-in synthetic prone
   breast phantom, shown as slice planes in 3D and in a dock with axial, coronal, sagittal and
