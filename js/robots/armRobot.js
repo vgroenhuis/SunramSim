@@ -11,8 +11,9 @@
 // stands straight up. Axes 4, 5 and 6 meet in the wrist centre (a spherical wrist) and axes 1 and 2
 // meet in the shoulder, so the inverse kinematics are in closed form.
 //
-// The "platform" pose the app works with is the flange frame turned so that its x axis runs along
-// the needle (the flange's z axis); the needle holder slides along that x axis.
+// The "platform" pose the app works with (and the end-effector frame) is the flange frame: at zero
+// joints it has the robot base frame's orientation. The needle runs along its z axis, and the needle
+// holder slides along that z axis.
 // Body meshes (base, j1 ... j6, guide, needle) are stored in their own link frames
 // (tools/export_mamri385_meshes.py).
 
@@ -23,9 +24,6 @@ const up = (d) => ({ p: [0, 0, d], R: I3() });
 const wrap = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180;
 const RY = (deg) => rotY(deg * DEG);
 const RZ = (deg) => rotZ(deg * DEG);
-// Flange (needle along z) <-> platform (needle along x).
-const FLANGE_TO_PLATFORM = rotY(-Math.PI / 2);
-const PLATFORM_TO_FLANGE = transpose(FLANGE_TO_PLATFORM);
 
 export class ArmNeedleRobot {
   constructor(cfg) {
@@ -50,7 +48,7 @@ export class ArmNeedleRobot {
     const ee = this.cfg.endEffector;
     if (!ee) return;
     this.endEffectorMounted = on;
-    this.needle.origin = [on ? this.cfg.needle.origin[0] : ee.bareTip, 0, 0];
+    this.needle.origin = [0, 0, on ? this.cfg.needle.origin[2] : ee.bareTip];
   }
 
   get dof() { return this.joints.length; }
@@ -78,13 +76,11 @@ export class ArmNeedleRobot {
   bodyPoses(platform, q) {
     q = q || this.cfg.home;
     const L = this.linkPoses(q);
-    const plat = { p: L.j6.p, R: mulMM(L.j6.R, FLANGE_TO_PLATFORM) };
-    return { ...L, guide: compose(L.j6, up(this.cfg.guide)), holder: compose(plat, { p: [q[this.ins], 0, 0], R: I3() }) };
+    return { ...L, guide: compose(L.j6, up(this.cfg.guide)), holder: compose(L.j6, up(q[this.ins])) };
   }
 
   platformPose(q) {
-    const { j6 } = this.linkPoses(q);
-    return { p: j6.p, R: mulMM(j6.R, FLANGE_TO_PLATFORM) };
+    return this.linkPoses(q).j6;
   }
 
   needleInBase(platform, d = 0) {
@@ -193,24 +189,24 @@ export class ArmNeedleRobot {
 
   /** Flange position for the needle tip at `tip` along `dir` at insertion d. */
   flangeFor(tip, dir, d) {
-    return sub(tip, scale(dir, this.needle.origin[0] + d));
+    return sub(tip, scale(dir, this.needle.origin[2] + d));
   }
 
   /**
-   * Joints that put the needle tip at `tip` with the platform orientation R (needle along R's x
+   * Joints that put the needle tip at `tip` with the flange orientation R (needle along R's z
    * axis), keeping the current insertion.
    */
   ikTip(tip, R, q) {
     const d = q[this.ins];
     const dir = mulMV(R, this.needle.dir);
-    return this.solve(this.flangeFor(tip, dir, d), mulMM(R, PLATFORM_TO_FLANGE), null, d, q);
+    return this.solve(this.flangeFor(tip, dir, d), R, null, d, q);
   }
 
   poseForTip(tip, R, q) { return this.ikTip(tip, R, q).platform; }
 
   orientationForDirection(dir) {
     dir = normalize(dir);
-    return mulMM(RZ(Math.atan2(dir[1], dir[0]) / DEG), RY(-Math.atan2(dir[2], Math.hypot(dir[0], dir[1])) / DEG));
+    return mulMM(RZ(Math.atan2(dir[1], dir[0]) / DEG), RY(Math.atan2(Math.hypot(dir[0], dir[1]), dir[2]) / DEG));
   }
 
   /**

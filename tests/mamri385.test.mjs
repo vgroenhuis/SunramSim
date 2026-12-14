@@ -18,7 +18,9 @@ test('Mamri385: straight up at zero joints, link lengths add up', () => {
   const fk = robot.fk([0, 0, 0, 0, 0, 0, 0]);
   const c = robot.cfg;
   assert.ok(dist(fk.dir, [0, 0, 1]) < 1e-9);
-  assert.ok(dist(fk.tip, [0, 0, c.h1 + c.upperArm + c.forearm + c.flange + robot.needle.origin[0]]) < 1e-9);
+  // End-effector frame at home: the robot base frame's orientation.
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) assert.ok(Math.abs(fk.platform.R[r][c] - (r === c ? 1 : 0)) < 1e-12);
+  assert.ok(dist(fk.tip, [0, 0, c.h1 + c.upperArm + c.forearm + c.flange + robot.needle.origin[2]]) < 1e-9);
 });
 
 test('Mamri385: tip IK reproduces random poses (position and orientation)', () => {

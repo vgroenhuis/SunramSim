@@ -34,9 +34,10 @@ export const mamri385Config = {
   // Removable end-effector: the needle guide and needle (removed by default). Without it the tool
   // point is the centre of the flange ring's top face.
   endEffector: { bodies: ['guide'], bareTip: 14.17 },
+  platformName: 'Flange', // the readouts' name for the needle-carrying frame (the flange ring's)
   needle: {
-    origin: [48.67, 0, 0], // needle tip at zero insertion (platform frame): the end of the guide's tube
-    dir: [1, 0, 0],
+    origin: [0, 0, 48.67], // needle tip at zero insertion (flange frame): the end of the guide's tube
+    dir: [0, 0, 1],
     min: 0,
     max: 100,
   },

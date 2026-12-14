@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the Mamri385 arm's STL parts for the simulator, each in its own link frame (see
 js/robots/armRobot.js): base, j1 ... j6 and the needle guide (Needle.STL -> guide.stl), plus a
-simple needle (needle.stl, along +x in the holder frame).
+simple needle (needle.stl, along +z in the holder frame).
 
 stl_offsets.json gives, per part, the translation (and rotation, XYZ Euler in degrees) that puts the
 STL in its link frame: the origin on the joint axes at the centre of each housing. CORRECTION below
@@ -27,8 +27,8 @@ CORRECTION = {
     'J5': [-0.32, -0.35, 0], 'J6': [-0.30, -0.30, 0], 'Needle': [-0.30, -0.30, 0],
 }
 
-# Needle in the holder frame: along +x, tip at the guide tube's end at zero insertion.
-NEEDLE_TIP_X = 48.67  # must match mamri385.js needle.origin
+# Needle in the holder frame: along +z, tip at the guide tube's end at zero insertion.
+NEEDLE_TIP = 48.67  # must match mamri385.js needle.origin
 NEEDLE_LENGTH = 150.0
 NEEDLE_DIAMETER = 2.1
 HUB = (20.0, 6.0)     # length and diameter of the hub at the needle's back
@@ -84,8 +84,9 @@ def main(src, offsets, out):
         write_stl(os.path.join(out, dst + '.stl'), tris)
         lo, hi = tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0)
         print(f'{dst:7s} {len(tris):6d} triangles  {np.round(lo, 1)} .. {np.round(hi, 1)}')
-    tip, L = NEEDLE_TIP_X, NEEDLE_LENGTH
+    tip, L = NEEDLE_TIP, NEEDLE_LENGTH
     needle = cylinder_x(tip - L, tip, NEEDLE_DIAMETER / 2) + cylinder_x(tip - L, tip - L + HUB[0], HUB[1] / 2)
+    needle = np.asarray(needle)[:, :, [1, 2, 0]]  # along x -> along z (a rotation: keeps the winding)
     write_stl(os.path.join(out, 'needle.stl'), needle)
     print(f'needle  {len(needle):6d} triangles')
 
