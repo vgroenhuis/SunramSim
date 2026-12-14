@@ -53,7 +53,7 @@ export const mamri457Config = {
   needle: { origin: [0, 0, 0], dir: [0, 0, 1], min: 0, max: 100 },
   joints: [
     { name: 'J1 yaw', unit: '°', min: -170, max: 170, step: STEP },
-    { name: 'J2 shoulder', unit: '°', min: -100, max: 100, step: STEP },
+    { name: 'J2 shoulder', unit: '°', min: 0, max: 100, step: STEP }, // cannot tilt backwards (construction)
     { name: 'J3 elbow', unit: '°', min: -135, max: 135, step: STEP },
     { name: 'J4 wrist', unit: '°', min: -130, max: 130, step: STEP },
     { name: 'J5 flange roll', unit: '°', min: -200, max: 200, step: STEP },

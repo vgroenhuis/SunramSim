@@ -242,7 +242,8 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - Colours: black turntable housing, grey top ring (with the eight lugs), white disc, white motor on a yellow plate, blue arm base and wrist, grey link 1, dark blue link 2, white flange.
 
 **Still estimates:**
-- Joint ranges (J1 ±170°, J2 ±100°, J3 ±135°, J4 ±130°, J5 ±200°), the needle and the 0–100 mm insertion range, the motor step (0.5°) and step rate, and which of the 8 steppers drives which joint.
+- J2 cannot tilt backwards (construction): 0 to 100°; the upper limit is an estimate.
+- Joint ranges (J1 ±170°, J3 ±135°, J4 ±130°, J5 ±200°), the needle and the 0–100 mm insertion range, the motor step (0.5°) and step rate, and which of the 8 steppers drives which joint.
 - No collision checks between the links.
 
 ### CAD meshes
