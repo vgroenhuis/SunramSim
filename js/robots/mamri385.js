@@ -69,7 +69,7 @@ export const mamri385Config = {
     { name: 'J2 shoulder', unit: '°', min: -100, max: 100, step: STEP },
     { name: 'J3 elbow', unit: '°', min: -135, max: 135, step: STEP },
     { name: 'J4 forearm roll', unit: '°', min: -170, max: 170, step: STEP },
-    { name: 'J5 wrist', unit: '°', min: -150, max: 150, step: STEP }, // bare flange clears J4 to ±180°; the motorized mount touches it at ±133°
+    { name: 'J5 wrist', unit: '°', min: -130, max: 130, step: STEP },
     { name: 'J6 flange roll', unit: '°', min: -200, max: 200, step: STEP },
     { name: 'Insertion', unit: 'mm', min: 0, max: 100, step: 0.25 },
   ],
