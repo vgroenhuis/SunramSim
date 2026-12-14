@@ -217,8 +217,11 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The flange face (the top of the J6 ring, where the flange frame sits) is 36.00 mm above the wrist centre, flush with the top of the wrist's output hub. The ring's bottom face sits on the wrist housing's face 2 mm above the wrist axis. The ring's own mesh frame is 14.17 mm below the flange face.
 - The guide (`Needle.STL`, hidden in the offsets file) rests on the flange face. The tip at zero insertion is at the end of the guide's tube, 34.5 mm above the flange face.
 
+- J6 turns ±200°.
+- J5: measured from the meshes, the bare flange and the needle guide swing past J4's cradle (60 mm from the J5 axis) all the way round; the motorized end-effector's mount touches it at ±133°, its rack from about −106° (depending on J6 and the insertion). The simulator does not check these collisions; the range is set to ±150°.
+
 **Still estimates:**
-- The needle (14G, 150 mm long), the 0–100 mm insertion range, joint ranges (J1, J4, J6 ±170°, J2 ±100°, J3 ±135°, J5 ±120°), and the motor step (0.5°) and step rate.
+- The needle (14G, 150 mm long), the 0–100 mm insertion range, joint ranges (J1, J4 ±170°, J2 ±100°, J3 ±135°, J5 ±150°), and the motor step (0.5°) and step rate.
 - Motorized needle: the rack's travel (100 mm, insertion 0 at its rear stop, 100 mm behind its place in the STEP), the needle (153 mm, its tip at the bore exit when retracted; the real needle is still to come).
 - No collision checks between the links.
 - Colours: resin links like the photo, each a slightly different shade; purple guide.; green motorized end-effector, dark green rack.
