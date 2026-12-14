@@ -31,6 +31,9 @@ export const mamri385Config = {
   forearm: 150,    // elbow centre to wrist axis
   flange: 21.83,   // wrist centre to the flange ring's frame (the ring on the wrist housing, flush with its output hub)
   guide: 14.17,    // flange frame to the needle guide's base (the guide resting on the ring)
+  // Removable end-effector: the needle guide and needle (removed by default). Without it the tool
+  // point is the centre of the flange ring's top face.
+  endEffector: { bodies: ['guide'], bareTip: 14.17 },
   needle: {
     origin: [48.67, 0, 0], // needle tip at zero insertion (platform frame): the end of the guide's tube
     dir: [1, 0, 0],

@@ -26,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'sunramsim.settings';
 const DEFAULT_ROBOT = 'sunram7'; // shown on a first visit and after "Reset to default"
 const SETTING_FIELDS = [
-  'showRobot', 'showFrames', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
+  'showRobot', 'showFrames', 'showEndEffector', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
   'dirMode', 'azimuth', 'elevation', 'targetAt', 'depthMode', 'depthValue',
 ];
 const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
@@ -520,6 +520,9 @@ class App {
     if (this.visual) this.robotRoot.remove(this.visual.root);
     this.visual = new Visual(robot);
     this.robotRoot.add(this.visual.root);
+    // Removable end-effector (Mamri385): the checkbox shows for robots that have one.
+    $('showEndEffector').closest('label').classList.toggle('hidden', !robot.setEndEffector);
+    this.applyEndEffector();
     // Floor grid: fixed in the room, so it stays put when the robot is moved or rotated.
     if (!this.grid) {
       this.grid = new THREE.GridHelper(1000, 20, 0x4a525c, 0x343a42);
@@ -552,6 +555,15 @@ class App {
     this.clearProcedure();
     this.applyJoints(this.q);
     this.updateGuide();
+  }
+
+  /** Mount or remove the robot's end-effector (if it has a removable one) as the checkbox says. */
+  applyEndEffector() {
+    if (!this.robot?.setEndEffector) return;
+    const on = $('showEndEffector').checked;
+    this.robot.setEndEffector(on);
+    this.visual.setEndEffector?.(on);
+    this.requestRender?.();
   }
 
   /** Default placement: robot upright on the floor, home needle direction along the room's x, with the
@@ -1586,6 +1598,14 @@ class App {
       this.updateFrameVisibility();
     };
     $('robotGhost').onchange = () => this.applyRobotOpacity();
+    $('showEndEffector').onchange = () => {
+      this.applyEndEffector();
+      this.clearProcedure();
+      this.buildCartesianUI();
+      this.applyJoints(this.q);
+      this.updateGuide();
+      this.saveSettings();
+    };
 
     // Joints panel.
     $('homeBtn').onclick = () => this.runAction('home');

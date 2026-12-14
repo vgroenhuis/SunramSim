@@ -122,6 +122,13 @@ export class MeshRobotVisual {
     this.legMaterials.forEach((mats, k) => mats.forEach((m) => m.emissive.setHex(bad.has(k) ? ERROR_GLOW : m.userData.emissive0)));
   }
 
+  /** Show or hide the end-effector's bodies (cfg.endEffector.bodies) and the needle. */
+  setEndEffector(on) {
+    for (const name of this.robot.cfg.endEffector?.bodies || []) if (this.groups[name]) this.groups[name].visible = on;
+    this.needleGroup.visible = on;
+    this.outerGroup.visible = on;
+  }
+
   /** Biopsy firing: the (inner) needle advances by `offset` mm in the holder, the outer needle by `outerOffset`. */
   setFire(offset, showNotch, outerOffset = offset) {
     this.needleGroup.position.x = offset;

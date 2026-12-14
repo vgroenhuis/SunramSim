@@ -35,10 +35,22 @@ export class ArmNeedleRobot {
     this.baseOrigin = cfg.baseOrigin || [0, 0, 0];
     this.stepFrequency = cfg.motors.stepFrequency;
     this.ins = 6;
+    this.setEndEffector(false);
     this.homePlatform = this.platformPose(cfg.home);
     // Ready pose: the working pose with the needle level, from which the app places the robot and
     // the scan and seeds the planner (home is the straight-up zero pose).
     this.readyPlatform = this.platformPose(this.readyJoints());
+  }
+
+  /**
+   * Mount or remove the end-effector (cfg.endEffector). Without it the needle line starts at the
+   * flange face (cfg.endEffector.bareTip) rather than at the end of the guide's tube.
+   */
+  setEndEffector(on) {
+    const ee = this.cfg.endEffector;
+    if (!ee) return;
+    this.endEffectorMounted = on;
+    this.needle.origin = [on ? this.cfg.needle.origin[0] : ee.bareTip, 0, 0];
   }
 
   get dof() { return this.joints.length; }
