@@ -55,6 +55,8 @@ export class SerialNeedleRobot {
   get dof() { return this.joints.length; }
   get hasInsertionJoint() { return true; }
   get legCount() { return this.joints.length; }
+  /** ikTip reaches the tip with the insertion joint too (the robot places a needle line). */
+  get tipUsesInsertion() { return true; }
   insertion(q) { return q[this.ix.ins]; }
   retracted(q) { const r = [...q]; r[this.ix.ins] = this.needle.min; return r; }
   homeJoints() { return [...this.cfg.home]; }
