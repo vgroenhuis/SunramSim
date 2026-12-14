@@ -903,10 +903,11 @@ class App {
     const nb = this.robot.needleAt(this.platform, this.q);
     const p = this.platform;
     const rpy = toRPY(mulMM(p.R, transpose(this.refPlatform.R))).map((a) => a / DEG);
+    const pn = this.robot.cfg.platformName || 'Platform'; // the body that carries the needle
     const ik = this.lastIK;
     const lines = [
-      `Platform position   ${fmtV(p.p)} mm`,
-      `Platform roll/pitch/yaw ${fmtV(rpy)} °`,
+      `${pn.padEnd(8)} position   ${fmtV(p.p)} mm`,
+      `${pn.padEnd(8)} roll/pitch/yaw ${fmtV(rpy)} °`,
       `Needle tip (base)   ${fmtV(nb.tip)} mm`,
       `Needle dir (base)   ${fmtV(nb.dir, 3)}`,
     ];
