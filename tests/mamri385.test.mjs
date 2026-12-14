@@ -7,9 +7,10 @@ import { add, dist, dot, normalize, scale, DEG } from '../js/core/la.js';
 const robot = createMamri385();
 const rand = (j) => j.min + Math.random() * (j.max - j.min);
 
-test('Mamri385: home is feasible with the needle horizontal along +x', () => {
-  assert.ok(robot.check(robot.homeJoints()).ok);
-  const fk = robot.fk(robot.homeJoints());
+test('Mamri385: home is all zeros; the ready pose has the needle level along +x', () => {
+  assert.deepEqual(robot.homeJoints(), [0, 0, 0, 0, 0, 0, 0]);
+  assert.ok(robot.check(robot.readyJoints()).ok);
+  const fk = robot.fk(robot.readyJoints());
   assert.ok(dist(fk.dir, [1, 0, 0]) < 1e-9, `dir ${fk.dir}`);
 });
 
@@ -34,7 +35,7 @@ test('Mamri385: tip IK reproduces random poses (position and orientation)', () =
 test('Mamri385: planned insertions end at the target along the asked direction', () => {
   let ok = 0;
   for (let n = 0; n < 200; n++) {
-    const target = [200 + Math.random() * 150, (Math.random() - 0.5) * 200, 150 + Math.random() * 200];
+    const target = [200 + Math.random() * 120, (Math.random() - 0.5) * 200, 100 + Math.random() * 150];
     const dir = normalize([1, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8]);
     const plan = robot.planNeedle(target, dir, { depth: 40 });
     if (!plan.ok) continue;
@@ -44,7 +45,7 @@ test('Mamri385: planned insertions end at the target along the asked direction',
     assert.ok(dot(fk.dir, dir) > 1 - 1e-9);
     const ret = robot.fk(plan.qRetracted);
     assert.ok(dist(add(ret.tip, scale(dir, 40)), target) < 1e-6);
-    assert.equal(plan.q[5], robot.homeJoints()[5]);
+    assert.equal(plan.q[5], robot.readyJoints()[5]);
   }
   assert.ok(ok > 150, `only ${ok} of 200 feasible`);
 });

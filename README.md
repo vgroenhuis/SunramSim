@@ -72,7 +72,7 @@ node tests/make-test-dicom.mjs out-dir    # writes an oblique test DICOM series 
 |---|---|
 | Room | The 3D scene ("world"), mm, +z up. The robot starts with its home needle along +x. |
 | Scan | DICOM patient frame **LPS**, mm, placed in the room by the scan gimbal. Targets and plans live here. By default the scan is turned so that the patient's up side (from the patient position: prone ⇒ posterior, +Y) points to the room's +z, with LPS x along the room's x (lying on the side: LPS z along x). |
-| Robot base | Every robot: +z up, +x along the needle at home. Sunram 1: origin at the centre of the base plate's top surface, the base plate drawing and STEP frame model turned 180° about z. Sunram 5–7: on the floor under the curved J1 rack at zero swing, 260 / 280 / 264 mm from the swing axis (`baseOrigin`; the CAD frames have their origin on the swing axis). Sunram 2–4: as in the robot files (CAD frames). Mamri385: on the floor at the centre of the pedestal, +x the way the shoulder and elbow tilt the arm at zero yaw. |
+| Robot base | Every robot: +z up, +x along the needle at home (Mamri385: in its ready pose). Sunram 1: origin at the centre of the base plate's top surface, the base plate drawing and STEP frame model turned 180° about z. Sunram 5–7: on the floor under the curved J1 rack at zero swing, 260 / 280 / 264 mm from the swing axis (`baseOrigin`; the CAD frames have their origin on the swing axis). Sunram 2–4: as in the robot files (CAD frames). Mamri385: on the floor at the centre of the pedestal, +x the way the shoulder and elbow tilt the arm at zero yaw. |
 | Platform | The moving part that carries the needle (the hexapod platform for Sunram 1; for Mamri385 the flange, turned so that +x runs along the needle). At home it is level, with +x along the needle (`homePlatform` in the robot file). |
 | Needle | Tip at zero insertion (`needle.origin`, platform frame), moving along `needle.dir`. |
 
@@ -201,14 +201,14 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 
 - **Chain:** J1 turns the shoulder housing about the vertical axis. J2 (shoulder) turns the upper arm about the housing's y axis, through the same centre. J3 (elbow) sits 150 mm up the upper arm, also about y. J4 rolls the forearm about the elbow housing's z axis. J5 (wrist) sits 150 mm along the forearm, about y. J6 rolls the flange ring about the wrist's z axis. The last joint inserts the needle along the flange's z axis, through the guide. Positive J2, J3 and J5 tilt the arm towards +x. At zero joints the arm stands straight up.
 - **Inverse kinematics:** closed form. Axes 1 and 2 meet in the shoulder, and axes 4–6 meet in the wrist centre. Of the up to eight solutions, the one closest to the current joints is used. The planner keeps J6 at its home value, because rolling about the needle does not move the needle line. The arm holds still while the needle is pushed in through the guide from its retracted place (the tip at the end of the guide's tube).
-- **Home:** J2 20°, J3 70°, other joints 0: the arm bent forward with the needle horizontal along +x.
+- **Home:** all joints 0: the arm straight up, as in the CAD model. **Ready pose** (`ready` in the robot file): J2 20°, J3 70°, other joints 0, the arm bent forward with the needle level along +x. The app places the robot and the scan, sets the default needle direction and centres the Cartesian sliders from the ready pose (other robots use their home pose), and the planner starts its search there.
 
 **From the parts:**
 - The meshes and their link frames.
 - 150.00 mm between the pivots of the upper arm and of the forearm.
 - The shoulder axis is 50.00 mm above the floor. The pedestal's column runs through the J1 housing's bore, and the pedestal's motor sits on top of it. The housing's bottom face rests on the pedestal's step at z = 20, and its top face meets the motor at z = 80.
 - The forearm's lower end is the same design as the top of the pedestal: its column runs through the elbow housing.
-- The flange ring's frame is 55.73 mm above the wrist centre: the ring rests on the wrist's output flange.
+- The flange ring's frame is 21.83 mm above the wrist centre: the ring sits on the wrist housing (its bottom face at the housing's face 2 mm above the wrist axis), flush with the top of the wrist's output hub.
 - The guide (`Needle.STL`, hidden in the offsets file) rests on the ring's top face, 14.17 mm above the ring's frame. The tip at zero insertion is at the end of the guide's tube, 48.67 mm above the ring's frame.
 
 **Still estimates:**
