@@ -556,6 +556,7 @@ class App {
     this.buildJointUI($('jointSliders'));
     if (this.jointPop) this.buildJointUI(this.jointPop.querySelector('.pop-joints'));
     this.buildCartesianUI();
+    this.buildBranchUI();
     this.resetRobotPlacement();
     this.placeVolumeInFront();
     this.clearProcedure();
@@ -648,6 +649,7 @@ class App {
     this.visual.update({ platform: fk.platform, q, legDirs: ik.legDirs, violations: ik.violations });
     this.updateNeedleWorld();
     this.syncJointUI();
+    this.syncBranchUI();
     if (!fromCartesian) this.syncCartesianUI();
     this.updateReadouts();
     if (this.activeGimbal === 'tip' && !this.gimbal.dragging) this.syncHandles();
@@ -862,6 +864,49 @@ class App {
       box.appendChild(row);
       this.cartRows[k] = { range, numIn };
     }
+  }
+
+  /** Checkboxes for the IK configuration (arm robots): they show the current one and switch it. */
+  buildBranchUI() {
+    const box = $('ikBranch'), opts = this.robot.ikBranchOptions || [];
+    box.classList.toggle('hidden', !opts.length);
+    box.querySelectorAll('label').forEach((l) => l.remove());
+    this.branchBoxes = {};
+    for (const [k, label, title] of opts) {
+      const l = document.createElement('label');
+      l.className = 'check';
+      l.title = title;
+      l.innerHTML = `<input type="checkbox"> ${esc(label)}`;
+      const cb = l.querySelector('input');
+      cb.onchange = () => this.switchBranch(k, cb.checked);
+      box.appendChild(l);
+      this.branchBoxes[k] = cb;
+    }
+  }
+
+  syncBranchUI() {
+    if (!this.robot.branchOf || !this.branchBoxes) return;
+    const br = this.robot.branchOf(this.q);
+    this.robot.ikBranch = br;
+    for (const [k, cb] of Object.entries(this.branchBoxes)) cb.checked = br[k];
+  }
+
+  /** Move to the same needle-tip pose in another IK configuration, if it is within the joint ranges. */
+  async switchBranch(key, on) {
+    if (this.motion) this.motion.cancel();
+    const want = { ...this.robot.branchOf(this.q), [key]: on };
+    this.robot.ikBranch = want;
+    const tip = this.robot.needleAt(this.platform, this.q).tip;
+    const ik = this.robot.ikTip(tip, this.platform.R, this.q, { strict: true });
+    if (!ik.ok) {
+      this.syncBranchUI();
+      const why = describeViolations(ik.violations, this.robot);
+      $('ikStatus').innerHTML = `<span class="bad">That configuration is not reachable here:</span> ${why}`;
+      setStatus('IK: that configuration is not reachable for this pose.', true);
+      return;
+    }
+    $('ikStatus').innerHTML = `<span class="ok">Reachable</span> · joint margin ${(ik.margin * 100).toFixed(0)}%`;
+    await this.moveJoints(ik.q, { label: 'Changing configuration' });
   }
 
   cartesianFromState() {
