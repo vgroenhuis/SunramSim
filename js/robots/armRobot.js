@@ -36,6 +36,9 @@ export class ArmNeedleRobot {
     this.stepFrequency = cfg.motors.stepFrequency;
     this.ins = 6;
     this.homePlatform = this.platformPose(cfg.home);
+    // Ready pose: the working pose with the needle level, from which the app places the robot and
+    // the scan and seeds the planner (home is the straight-up zero pose).
+    this.readyPlatform = this.platformPose(this.readyJoints());
   }
 
   get dof() { return this.joints.length; }
@@ -44,6 +47,7 @@ export class ArmNeedleRobot {
   insertion(q) { return q[this.ins]; }
   retracted(q) { const r = [...q]; r[this.ins] = this.needle.min; return r; }
   homeJoints() { return [...this.cfg.home]; }
+  readyJoints() { return [...(this.cfg.ready || this.cfg.home)]; }
 
   // ---- Forward kinematics -----------------------------------------------------------------------
   /** Link frames j1 ... j6 in the robot base frame. */
@@ -200,15 +204,14 @@ export class ArmNeedleRobot {
   /**
    * Plan an insertion ending with the needle tip at `target` along `dir`. The arm holds still with
    * the needle retracted to the guide, then the insertion joint pushes it in by `depth` (default
-   * cfg.insertionTravel) mm. The flange roll (joint 6) stays at its home value: it does not move the
+   * cfg.insertionTravel) mm. The flange roll (joint 6) stays at its ready value: it does not move the
    * needle line.
    */
   planNeedle(target, dir, { depth = null } = {}) {
     dir = normalize(dir);
     const travel = Math.min(depth ?? this.cfg.insertionTravel, this.needle.max - this.needle.min);
     const d = this.needle.min + travel;
-    const home = this.homeJoints();
-    const fin = this.solve(this.flangeFor(target, dir, d), null, dir, d, home);
+    const fin = this.solve(this.flangeFor(target, dir, d), null, dir, d, this.readyJoints());
     const qRetracted = [...fin.q];
     qRetracted[this.ins] = this.needle.min;
     return {

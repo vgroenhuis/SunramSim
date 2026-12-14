@@ -274,6 +274,11 @@ class App {
     this.orbit.dampingFactor = 0.15;
   }
 
+  /** Reference pose for placing the robot and the scan, the default needle direction and the
+   *  Cartesian sliders: the robot's ready pose (needle level) if it has one, else its home. */
+  get refPlatform() { return this.robot.readyPlatform || this.robot.homePlatform; }
+  get refJoints() { return this.robot.readyJoints ? this.robot.readyJoints() : this.robot.homeJoints(); }
+
   /** Fit the robot (and the scan, if any) in view, seen from the robot's side, slightly from above. */
   frameCamera() {
     const pts = [];
@@ -287,7 +292,7 @@ class App {
     const c = scale(pts.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / pts.length);
     const r = Math.max(...pts.map((p) => dist(p, c)));
     const up = this.state.roomUp;
-    const needle = mulMV(base.R, this.robot.needleInBase(this.robot.homePlatform, 0).dir);
+    const needle = mulMV(base.R, this.robot.needleInBase(this.refPlatform, 0).dir);
     const fwd = normalize(sub(needle, scale(up, dot(needle, up))));
     const side = normalize(cross(up, fwd));
     // Look across the needle direction so the robot and the scan in front of it are side by side.
@@ -434,7 +439,7 @@ class App {
     const vol = this.state.volume;
     if (!vol) return;
     const R = this.scanRotation();
-    const home = this.robot.needleAt(this.robot.homePlatform, this.robot.homeJoints());
+    const home = this.robot.needleAt(this.refPlatform, this.refJoints);
     const tip0 = applyPose(this.robotWorld, home.tip);
     const dir = mulMV(this.robotWorld.R, home.dir);
     const b = vol.bounds();
@@ -558,7 +563,7 @@ class App {
     if (Math.abs(dot(xr, up)) > 0.9) xr = [0, 0, 1];
     xr = normalize(sub(xr, scale(up, dot(xr, up))));
     const zr = up, yr = cross(zr, xr);
-    const home = this.robot.needleAt(this.robot.homePlatform, this.robot.homeJoints());
+    const home = this.robot.needleAt(this.refPlatform, this.refJoints);
     const az = Math.atan2(home.dir[1], home.dir[0]);
     const R = mulMM(transpose([xr, yr, zr]), rotZ(-az));
     const tip = mulMV(R, home.tip);
@@ -593,8 +598,8 @@ class App {
     // Keep the orientation, move the base so the home needle axis passes through the target with
     // the target reached at mid-stroke.
     const base = this.basePose;
-    const dirW = mulMV(base.R, mulMV(this.robot.homePlatform.R, this.robot.needle.dir));
-    const tip0 = this.robot.needleInBase(this.robot.homePlatform, 0).tip0;
+    const dirW = mulMV(base.R, mulMV(this.refPlatform.R, this.robot.needle.dir));
+    const tip0 = this.robot.needleInBase(this.refPlatform, 0).tip0;
     const reach = (this.robot.needle.min + this.robot.needle.max) / 2 + this.preFireAdvance();
     const tipLps = sub(s.target, scale(dirW, reach));
     this.setBasePose({ p: sub(tipLps, mulMV(base.R, tip0)), R: base.R });
@@ -820,7 +825,7 @@ class App {
       ['x', 'Tip x', -150, 150, 0.5], ['y', 'Tip y', -150, 150, 0.5], ['z', 'Tip z', -120, 120, 0.5],
       ['roll', 'Roll', -40, 40, 0.5], ['pitch', 'Pitch', -40, 40, 0.5], ['yaw', 'Yaw', -40, 40, 0.5],
     ];
-    const home = this.robot.needleInBase(this.robot.homePlatform, 0).tip0;
+    const home = this.robot.needleInBase(this.refPlatform, 0).tip0;
     const box = $('cartSliders');
     box.innerHTML = '';
     this.cartRows = {};
@@ -840,7 +845,7 @@ class App {
 
   cartesianFromState() {
     const nb = this.robot.needleAt(this.platform, this.q);
-    const Rrel = mulMM(this.platform.R, transpose(this.robot.homePlatform.R));
+    const Rrel = mulMM(this.platform.R, transpose(this.refPlatform.R));
     const rpy = toRPY(Rrel).map((a) => a / DEG);
     return { x: nb.tip[0], y: nb.tip[1], z: nb.tip[2], roll: rpy[0], pitch: rpy[1], yaw: rpy[2] };
   }
@@ -856,7 +861,7 @@ class App {
 
   onCartesianInput() {
     const v = Object.fromEntries(Object.entries(this.cartRows).map(([k, r]) => [k, Number(r.numIn.value)]));
-    const R = mulMM(fromRPY(v.roll * DEG, v.pitch * DEG, v.yaw * DEG), this.robot.homePlatform.R);
+    const R = mulMM(fromRPY(v.roll * DEG, v.pitch * DEG, v.yaw * DEG), this.refPlatform.R);
     this.commandTipPose([v.x, v.y, v.z], R, true);
   }
 
@@ -885,7 +890,7 @@ class App {
   updateReadouts() {
     const nb = this.robot.needleAt(this.platform, this.q);
     const p = this.platform;
-    const rpy = toRPY(mulMM(p.R, transpose(this.robot.homePlatform.R))).map((a) => a / DEG);
+    const rpy = toRPY(mulMM(p.R, transpose(this.refPlatform.R))).map((a) => a / DEG);
     const ik = this.lastIK;
     const lines = [
       `Platform position   ${fmtV(p.p)} mm`,
@@ -1294,7 +1299,7 @@ class App {
   /** Requested needle direction in the scan frame, or null if incomplete. */
   requestedDirection() {
     const s = this.state, mode = $('dirMode').value;
-    const homeDirBase = mulMV(this.robot.homePlatform.R, this.robot.needle.dir);
+    const homeDirBase = mulMV(this.refPlatform.R, this.robot.needle.dir);
     if (mode === 'entry') {
       if (!s.entry || !s.target) return null;
       const d = sub(s.target, s.entry);

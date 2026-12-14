@@ -3,7 +3,8 @@
 // (kinematics in armRobot.js).
 //
 // Robot base frame (mm): origin on the floor at the centre of the pedestal, +z up, +x the
-// direction in which the shoulder and elbow tilt the arm at zero yaw (the needle's direction at home).
+// direction in which the shoulder and elbow tilt the arm at zero yaw (the needle's direction in the
+// ready pose).
 // The parts come as STL files with offsets to their link frames (stl_offsets.json), corrected from
 // the meshes so that each link frame sits exactly on its joint axes (tools/export_mamri385_meshes.py).
 // From the meshes: the shoulder housing rests on the pedestal's step and meets its motor (shoulder
@@ -28,7 +29,7 @@ export const mamri385Config = {
   h1: 50,          // shoulder axis above the floor
   upperArm: 150,   // shoulder axis to elbow axis
   forearm: 150,    // elbow centre to wrist axis
-  flange: 55.73,   // wrist centre to the flange ring's frame (the ring resting on the wrist's output flange)
+  flange: 21.83,   // wrist centre to the flange ring's frame (the ring on the wrist housing, flush with its output hub)
   guide: 14.17,    // flange frame to the needle guide's base (the guide resting on the ring)
   needle: {
     origin: [48.67, 0, 0], // needle tip at zero insertion (platform frame): the end of the guide's tube
@@ -45,7 +46,8 @@ export const mamri385Config = {
     { name: 'J6 flange roll', unit: '°', min: -170, max: 170, step: STEP },
     { name: 'Insertion', unit: 'mm', min: 0, max: 100, step: 0.25 },
   ],
-  home: [0, 20, 70, 0, 0, 0, 0], // arm bent forward, needle horizontal along +x, retracted
+  home: [0, 0, 0, 0, 0, 0, 0],    // straight up, as in the CAD model, needle retracted
+  ready: [0, 20, 70, 0, 0, 0, 0],  // arm bent forward, needle level along +x: placement and planning
   insertionTravel: 40,
   motors: { stepFrequency: 8 },
   biopsy: { gauge: '14G', diameter: 2.1 }, // needle only: no biopsy gun
