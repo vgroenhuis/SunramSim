@@ -239,7 +239,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 **From the parts:**
 - The turntable's disc top is 30 mm above the floor (its feet). The arm's base plate (41 mm below the shoulder axis) sits on it turned 90°, so that its bolt holes meet the disc's 25 mm hole grid and the plate clears the motor: the shoulder axis is 71 mm above the floor.
 - 150 mm between the pivots of link 1, and of link 2; the flange face is 86 mm above the wrist axis: 71 + 150 + 150 + 86 = 457.
-- Colours as in the photo: black turntable housing and white top ring and disc, white motor on a yellow plate, blue arm base and wrist, black links, white flange.
+- Colours: black turntable housing, grey top ring (with the eight lugs), white disc, white motor on a yellow plate, blue arm base and wrist, grey link 1, dark blue link 2, white flange.
 
 **Still estimates:**
 - Joint ranges (J1 ±170°, J2 ±100°, J3 ±135°, J4 ±130°, J5 ±200°), the needle and the 0–100 mm insertion range, the motor step (0.5°) and step rate, and which of the 8 steppers drives which joint.
