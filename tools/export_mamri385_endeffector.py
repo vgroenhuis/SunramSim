@@ -4,7 +4,7 @@ simulator, in the flange frame (js/robots/armRobot.js: origin at the centre of t
 the J6 axis):
   eeMount.stl   the dovetail mount and the rack housing (one rigid part, fixed to the flange),
   eeRack.stl    the straight rack with the needle clips, at insertion 0 (its rear stop),
-  eeNeedle.stl  a simple needle (the real one follows later), in the needle holder frame at insertion 0.
+  eeNeedle.stl  a simple needle with a diamond (three-facet) point (the real one follows later), in the needle holder frame at insertion 0.
 
 From the model: the mount's bottom face (z = 8 in the STEP frame) rests on the flange face, its 8 holes
 at r = 25 mm over those of the J6 ring, the STEP x axis along the flange's x. The needle runs through
@@ -104,6 +104,24 @@ def cylinder_x(x0, x1, r, c, seg=16):
     return tris
 
 
+def needle_x(x0, x_tip, r, c, facet=5.0, seg=48):
+    """Closed needle along +x from x0 to a diamond (three-facet trocar) point at x_tip, its axis
+    through c (y, z). The three flat facets are `facet` mm long; they meet the shaft in a scalloped
+    edge between x_tip - facet and x_tip - facet / 2."""
+    a = np.linspace(0, 2 * np.pi, seg + 1)[:-1]                      # seg divisible by 6: ridges on vertices
+    th = np.pi / 2 + np.arange(3) * 2 * np.pi / 3                     # facet directions (one facing +z)
+    edge = x_tip - facet * np.max(np.cos(a[:, None] - th[None, :]), axis=1)
+    yz = np.stack([r * np.cos(a), r * np.sin(a)], 1) + [c[1], c[2]]
+    back = np.c_[np.full(seg, x0), yz]
+    front = np.c_[edge, yz]
+    apex = np.array([x_tip, c[1], c[2]]); bc = np.array([x0, c[1], c[2]])
+    tris = []
+    for k in range(seg):
+        j = (k + 1) % seg
+        tris += [[back[k], back[j], front[j]], [back[k], front[j], front[k]], [bc, back[j], back[k]], [apex, front[k], front[j]]]
+    return tris
+
+
 def main(step, out):
     bodies = {'eeMount': [], 'eeRack': []}
     for nm, shape in read_parts(step):
@@ -119,7 +137,7 @@ def main(step, out):
         write_stl(os.path.join(out, b + '.stl'), tris)
         print(f'{b:9s} {len(tris):6d} triangles  {tris.reshape(-1, 3).min(0).round(1)} .. {tris.reshape(-1, 3).max(0).round(1)}')
     tip = NEEDLE_EXIT
-    needle = cylinder_x(CLIP_X - RACK_TRAVEL, tip[0], NEEDLE_DIAMETER / 2, tip)
+    needle = needle_x(CLIP_X - RACK_TRAVEL, tip[0], NEEDLE_DIAMETER / 2, tip)
     write_stl(os.path.join(out, 'eeNeedle.stl'), needle)
     print(f'eeNeedle  {len(needle):6d} triangles, {tip[0] - CLIP_X + RACK_TRAVEL:.0f} mm, tip at {tip}')
 

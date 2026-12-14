@@ -80,6 +80,8 @@
             <label class="check"><input type="checkbox" id="robotGhost"> Semi-transparent robot</label>
             <label class="hidden" title="The tool on the last joint (Mamri385: none, the needle guide, or the motorized needle with its rack). Without one the needle line starts at the flange face.">End-effector <select id="endEffector"><option value="">None</option></select></label>
             <label class="check" title="World Ψw, robot base Ψr, MRI scan (LPS) Ψm and end-effector Ψe; x red, y green, z blue"><input type="checkbox" id="showFrames" checked> Show coordinate frames</label>
+            <label title="Needle-tip positions the robot can reach, as points coloured by height (blue low, red high). Any direction: random joint values within their ranges (insertion included) that the robot can take. Current needle direction: those of them that the planner can also reach with the needle along its current direction.">Reachable workspace <select id="showWorkspace"><option value="">Off</option><option value="any">Any needle direction</option><option value="dir">Current needle direction</option></select> <button type="button" id="workspaceUpdate" title="Sample the workspace again (for example after moving the needle)">Update</button></label>
+            <div id="workspaceInfo" class="info"></div>
             <div id="cadSection">
               <h3>CAD parts</h3>
               <p class="hint">Load STL/GLB parts exported in the CAD assembly frame at the home configuration (mm).</p>
