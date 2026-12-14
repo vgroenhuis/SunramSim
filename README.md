@@ -199,9 +199,13 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 
 `js/robots/mamri385.js` holds the parameters. The kinematics are in `js/robots/armRobot.js`. The parts come as STL files with an offset per part (`stl_offsets.json`) that puts each one in its link frame, at the centre of its housing on the joint axes. `tools/export_mamri385_meshes.py` writes them to `models/mamri385/` and also makes a simple needle. It adds small corrections measured from the meshes (circle fits of the bearing seats and bores), so that every frame lies exactly on its joint axes. The J1–J3 bores are 0.35 mm above the given origins. J4's frame is moved 5.71 mm, so that it starts at the elbow centre. The z axes of J5, J6 and the guide are 0.3 mm off in x and y.
 
-- **Chain:** J1 turns the shoulder housing about the vertical axis. J2 (shoulder) turns the upper arm about the housing's y axis, through the same centre. J3 (elbow) sits 150 mm up the upper arm, also about y. J4 rolls the forearm about the elbow housing's z axis. J5 (wrist) sits 150 mm along the forearm, about y. J6 rolls the flange ring about the wrist's z axis. The last joint inserts the needle along the flange's z axis, through the guide. Positive J2, J3 and J5 tilt the arm towards +x. At zero joints the arm stands straight up.
-- **Inverse kinematics:** closed form. Axes 1 and 2 meet in the shoulder, and axes 4–6 meet in the wrist centre. Of the up to eight solutions, the one closest to the current joints is used. The planner keeps J6 at its home value, because rolling about the needle does not move the needle line. The arm holds still while the needle is pushed in through the guide from its retracted place (the tip at the end of the guide's tube).
-- **End-effector:** the needle guide and needle can be removed with *Mount end-effector* in the Robot panel (only shown for robots that have a removable end-effector). It is removed by default. Without it, the tool point (Ψ<sub>e</sub>, the needle line's start at zero insertion) is the flange frame's origin, the centre of the flange face. With it, the tip at zero insertion is 34.5 mm further along, at the end of the guide's tube. The needle line still runs along the flange's axis, so planning works the same.
+- **Chain:** J1 turns the shoulder housing about the vertical axis. J2 (shoulder) turns the upper arm about the housing's y axis, through the same centre. J3 (elbow) sits 150 mm up the upper arm, also about y. J4 rolls the forearm about the elbow housing's z axis. J5 (wrist) sits 150 mm along the forearm, about y. J6 rolls the flange ring about the wrist's z axis. The last joint inserts the needle along the line the mounted end-effector gives. Positive J2, J3 and J5 tilt the arm towards +x. At zero joints the arm stands straight up.
+- **Inverse kinematics:** closed form. Axes 1 and 2 meet in the shoulder, and axes 4–6 meet in the wrist centre. Of the up to eight solutions, the one closest to the current joints is used. When the needle runs along the flange's axis (no end-effector, or the guide), the planner keeps J6 at its ready value, because rolling about the needle does not move the needle line. Otherwise (the motorized needle) the flange takes the ready pose's orientation, turned the shortest way onto the needle direction. The arm holds still while the needle is pushed in from its retracted place.
+- **End-effectors:** chosen with *End-effector* in the Robot panel (only shown for robots that have them), *None* by default. Each one sets the needle line in the flange frame (`endEffectors` in the robot file):
+  - *None*: the tool point (Ψ<sub>e</sub>, the needle line's start at zero insertion) is the flange frame's origin, the centre of the flange face, and the line runs along the flange's axis.
+  - *Needle guide*: the guide and a needle along the flange's axis; the tip at zero insertion is 34.5 mm above the flange face, at the end of the guide's tube.
+  - *Motorized needle (rack)*: from `Motorized_Needle_EndEffector.STEP`. The dovetail mount and the rack housing are one part fixed to the flange (the dovetail's bottom face on the flange face, its holes on the ring's). The rack (dark green) carries the needle and slides along the flange's +x with the insertion joint; the needle runs along +x through the bore in the housing's front post, 43 mm above the flange face. Its own ready pose has J5 at −90°, so that the flange faces up and the needle is level along +x. `tools/export_mamri385_endeffector.py` writes its meshes.
+- **End-effector pose sliders:** they span the whole workspace (x and y ±550 mm, z −450 to 650 mm; roll and yaw ±180°, pitch ±90°), absolute in the base frame, with the angles from home as in the readouts.
 - **Home:** all joints 0: the arm straight up, as in the CAD model. **Ready pose** (`ready` in the robot file): J2 20°, J3 70°, other joints 0, the arm bent forward with the needle level along +x. The app places the robot and the scan, sets the default needle direction and centres the Cartesian sliders from the ready pose (other robots use their home pose), and the planner starts its search there.
 
 **From the parts:**
@@ -214,8 +218,9 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 
 **Still estimates:**
 - The needle (14G, 150 mm long), the 0–100 mm insertion range, joint ranges (J1, J4, J6 ±170°, J2 ±100°, J3 ±135°, J5 ±120°), and the motor step (0.5°) and step rate.
+- Motorized needle: the rack's travel (100 mm, insertion 0 at its rear stop, 100 mm behind its place in the STEP), the needle (153 mm, its tip at the bore exit when retracted; the real needle is still to come).
 - No collision checks between the links.
-- Colours: resin links like the photo, each a slightly different shade; purple guide.
+- Colours: resin links like the photo, each a slightly different shade; purple guide.; green motorized end-effector, dark green rack.
 
 ### CAD meshes
 
@@ -255,6 +260,7 @@ tools/export_sunram4_meshes.py  Sunram 4 STEP model → per-body STL meshes
 tools/export_sunram5_meshes.py  Sunram 5 STEP model → per-body STL meshes
 tools/export_sunram67_meshes.py Sunram 6 and 7 STEP models → per-body STL meshes (and Sunram 5's needles)
 tools/export_mamri385_meshes.py Mamri385 STL parts + offsets → link-frame STL meshes (and a needle)
+tools/export_mamri385_endeffector.py Motorized needle end-effector STEP → flange-frame STL meshes
 js/robots/registry.js      list of robots
 js/imaging/                volume model, DICOM loader, synthetic phantom
 js/ui/sliceViews.js        2D reformatted views with overlays

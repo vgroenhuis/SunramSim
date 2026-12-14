@@ -52,12 +52,45 @@ test('Mamri385: planned insertions end at the target along the asked direction',
   assert.ok(ok > 150, `only ${ok} of 200 feasible`);
 });
 
-test('Mamri385: the end-effector is removed by default; mounting it moves the tip to the guide', () => {
+test('Mamri385: no end-effector by default; the guide moves the tip along the flange axis', () => {
   const r = createMamri385();
-  assert.equal(r.endEffectorMounted, false);
+  assert.equal(r.endEffector, null);
+  assert.deepEqual(r.endEffectorOptions.map(([k]) => k), ['guide', 'motorized']);
   const bare = r.fk(r.homeJoints()).tip;
-  r.setEndEffector(true);
+  r.setEndEffector('guide');
   const mounted = r.fk(r.homeJoints()).tip;
   assert.ok(Math.abs(mounted[2] - bare[2] - 34.5) < 1e-9);
   assert.ok(Math.abs(bare[2] - (50 + 150 + 150 + 36)) < 1e-9); // flange face at home
+  r.setEndEffector(null);
+  assert.ok(dist(r.fk(r.homeJoints()).tip, bare) < 1e-9);
+});
+
+test('Mamri385: motorized needle: level along +x in its ready pose, IK round trip and planning', () => {
+  const r = createMamri385();
+  r.setEndEffector('motorized');
+  const ready = r.fk(r.readyJoints());
+  assert.ok(dot(ready.dir, [1, 0, 0]) > 1 - 1e-9);
+  // Insertion moves the tip along the needle by the insertion distance.
+  const q = [...r.readyJoints()]; q[6] = 30;
+  assert.ok(dist(r.fk(q).tip, add(ready.tip, [30, 0, 0])) < 1e-9);
+  // IK round trip: tip and flange orientation.
+  const q0 = [10, 25, 60, 15, -80, 20, 10];
+  const f = r.fk(q0);
+  const s = r.ikTip(f.tip, f.platform.R, r.readyJoints());
+  assert.ok(s.ok);
+  const g = r.fk(s.q);
+  assert.ok(dist(g.tip, f.tip) < 1e-6);
+  assert.ok(dot(g.dir, f.dir) > 1 - 1e-9);
+  let ok = 0;
+  for (let k = 0; k < 200; k++) {
+    const target = [200 + 120 * Math.random(), -80 + 160 * Math.random(), 100 + 150 * Math.random()];
+    const dir = normalize([1, 0.4 * (Math.random() - 0.5), -0.6 * Math.random()]);
+    const plan = r.planNeedle(target, dir);
+    if (!plan.ok) continue;
+    ok++;
+    const fk = r.fk(plan.q);
+    assert.ok(dist(fk.tip, target) < 1e-6);
+    assert.ok(dot(fk.dir, dir) > 1 - 1e-9);
+  }
+  assert.ok(ok > 150, `only ${ok} of 200 feasible`);
 });

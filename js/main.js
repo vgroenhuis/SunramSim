@@ -26,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'sunramsim.settings';
 const DEFAULT_ROBOT = 'sunram7'; // shown on a first visit and after "Reset to default"
 const SETTING_FIELDS = [
-  'showRobot', 'showFrames', 'showEndEffector', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
+  'showRobot', 'showFrames', 'endEffector', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
   'dirMode', 'azimuth', 'elevation', 'targetAt', 'depthMode', 'depthValue',
 ];
 const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
@@ -277,6 +277,9 @@ class App {
   /** Reference pose for placing the robot and the scan, the default needle direction and the
    *  Cartesian sliders: the robot's ready pose (needle level) if it has one, else its home. */
   get refPlatform() { return this.robot.readyPlatform || this.robot.homePlatform; }
+  /** Orientation the Cartesian roll/pitch/yaw sliders are measured from (cfg.cartesian.from 'home': the
+   *  home pose, as the readouts; else the reference pose). */
+  get cartesianRef() { return this.robot.cfg.cartesian?.from === 'home' ? this.robot.homePlatform : this.refPlatform; }
   get refJoints() { return this.robot.readyJoints ? this.robot.readyJoints() : this.robot.homeJoints(); }
 
   /** Fit the robot (and the scan, if any) in view, seen from the robot's side, slightly from above. */
@@ -520,8 +523,11 @@ class App {
     if (this.visual) this.robotRoot.remove(this.visual.root);
     this.visual = new Visual(robot);
     this.robotRoot.add(this.visual.root);
-    // Removable end-effector (Mamri385): the checkbox shows for robots that have one.
-    $('showEndEffector').closest('label').classList.toggle('hidden', !robot.setEndEffector);
+    // Exchangeable end-effectors (Mamri385): the selector shows for robots that have them.
+    const ees = robot.endEffectorOptions || [], eeSel = $('endEffector'), eePrev = eeSel.value;
+    eeSel.innerHTML = '<option value="">None</option>' + ees.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
+    eeSel.value = ees.some(([k]) => k === eePrev) ? eePrev : '';
+    eeSel.closest('label').classList.toggle('hidden', !ees.length);
     this.applyEndEffector();
     // Floor grid: fixed in the room, so it stays put when the robot is moved or rotated.
     if (!this.grid) {
@@ -557,12 +563,12 @@ class App {
     this.updateGuide();
   }
 
-  /** Mount or remove the robot's end-effector (if it has a removable one) as the checkbox says. */
+  /** Mount the end-effector chosen in the selector (none for ''), for robots that have them. */
   applyEndEffector() {
     if (!this.robot?.setEndEffector) return;
-    const on = $('showEndEffector').checked;
-    this.robot.setEndEffector(on);
-    this.visual.setEndEffector?.(on);
+    const id = $('endEffector').value || null;
+    this.robot.setEndEffector(id);
+    this.visual.setEndEffector?.(id);
     this.requestRender?.();
   }
 
@@ -833,17 +839,20 @@ class App {
   }
 
   buildCartesianUI() {
+    // Ranges around the reference pose, or the robot's own (cfg.cartesian: absolute positions in
+    // the base frame and angles, covering its whole workspace).
+    const cart = this.robot.cfg.cartesian;
     const defs = [
       ['x', 'Tip x', -150, 150, 0.5], ['y', 'Tip y', -150, 150, 0.5], ['z', 'Tip z', -120, 120, 0.5],
       ['roll', 'Roll', -40, 40, 0.5], ['pitch', 'Pitch', -40, 40, 0.5], ['yaw', 'Yaw', -40, 40, 0.5],
-    ];
+    ].map(([k, label, lo, hi, step]) => (cart?.[k] ? [k, label, ...cart[k], step, true] : [k, label, lo, hi, step, false]));
     const home = this.robot.needleInBase(this.refPlatform, 0).tip0;
     const box = $('cartSliders');
     box.innerHTML = '';
     this.cartRows = {};
-    for (const [k, label, lo, hi, step] of defs) {
+    for (const [k, label, lo, hi, step, absolute] of defs) {
       const pos = 'xyz'.indexOf(k);
-      const min = pos >= 0 ? home[pos] + lo : lo, max = pos >= 0 ? home[pos] + hi : hi;
+      const min = pos >= 0 && !absolute ? home[pos] + lo : lo, max = pos >= 0 && !absolute ? home[pos] + hi : hi;
       const row = document.createElement('div');
       row.className = 'joint';
       row.innerHTML = `<span class="name">${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><input type="number" step="${step}">`;
@@ -857,7 +866,7 @@ class App {
 
   cartesianFromState() {
     const nb = this.robot.needleAt(this.platform, this.q);
-    const Rrel = mulMM(this.platform.R, transpose(this.refPlatform.R));
+    const Rrel = mulMM(this.platform.R, transpose(this.cartesianRef.R));
     const rpy = toRPY(Rrel).map((a) => a / DEG);
     return { x: nb.tip[0], y: nb.tip[1], z: nb.tip[2], roll: rpy[0], pitch: rpy[1], yaw: rpy[2] };
   }
@@ -873,7 +882,7 @@ class App {
 
   onCartesianInput() {
     const v = Object.fromEntries(Object.entries(this.cartRows).map(([k, r]) => [k, Number(r.numIn.value)]));
-    const R = mulMM(fromRPY(v.roll * DEG, v.pitch * DEG, v.yaw * DEG), this.refPlatform.R);
+    const R = mulMM(fromRPY(v.roll * DEG, v.pitch * DEG, v.yaw * DEG), this.cartesianRef.R);
     this.commandTipPose([v.x, v.y, v.z], R, true);
   }
 
@@ -1600,7 +1609,7 @@ class App {
       this.updateFrameVisibility();
     };
     $('robotGhost').onchange = () => this.applyRobotOpacity();
-    $('showEndEffector').onchange = () => {
+    $('endEffector').onchange = () => {
       this.applyEndEffector();
       this.clearProcedure();
       this.buildCartesianUI();
