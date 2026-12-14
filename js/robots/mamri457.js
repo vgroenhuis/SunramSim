@@ -14,10 +14,11 @@
 import { Arm5NeedleRobot } from './arm5Robot.js';
 import { NEEDLE_STYLE } from './styles.js';
 
-// Colours from the photo: black and white turntable with a white motor on a yellow plate, blue arm
-// base and wrist, black links, white flange.
+// Colours: black turntable housing, grey top ring and white disc, white motor on a yellow plate, blue
+// arm base and wrist, grey link 1, dark blue link 2, white flange.
 const mat = (color, roughness = 0.5) => ({ color, roughness });
-const BLACK = mat(0x2e2f33), BLACK2 = mat(0x3a3b40), WHITE = mat(0xeeeeea), BLUE = mat(0x2456c8, 0.45), BLUE2 = mat(0x2a62d8, 0.45);
+const BLACK = mat(0x2e2f33), WHITE = mat(0xeeeeea), BLUE = mat(0x2456c8, 0.45), BLUE2 = mat(0x2a62d8, 0.45);
+const GRAY = mat(0x9a9ca1), DARKBLUE = mat(0x1b2f6b, 0.45);
 const YELLOW = mat(0xf2c21b), PURPLE = mat(0x7a4bc4, 0.45), MOUNT = mat(0x8fb08a), GREEN = mat(0x2f5d34);
 const STEP = 0.5; // degrees per motor step (provisional)
 const EE = '../mamri385/'; // the end-effectors' meshes (shared with the Mamri385)
@@ -71,13 +72,13 @@ export const mamri457Config = {
     height: 650,
     parts: [
       { file: 'ttHousing', body: 'base', style: BLACK },
-      { file: 'ttRing', body: 'base', style: WHITE },
+      { file: 'ttRing', body: 'base', style: GRAY },
       { file: 'ttDisc', body: 'turntable', style: WHITE },
       { file: 'ttMotor', body: 'turntable', style: WHITE },
       { file: 'ttGear', body: 'turntable', style: YELLOW },
       { file: 'base', body: 'j1', style: BLUE },
-      { file: 'link1', body: 'j2', style: BLACK },
-      { file: 'link2', body: 'j3', style: BLACK2 },
+      { file: 'link1', body: 'j2', style: GRAY },
+      { file: 'link2', body: 'j3', style: DARKBLUE },
       { file: 'link3', body: 'j4', style: BLUE2 },
       { file: 'flange', body: 'j5', style: WHITE },
       { file: `${EE}guide`, body: 'guide', style: PURPLE, endEffector: 'guide' },
