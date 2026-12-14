@@ -4,7 +4,13 @@ js/robots/armRobot.js): base, j1 ... j6 and the needle guide (Needle.STL -> guid
 simple needle (needle.stl, along +x in the holder frame).
 
 stl_offsets.json gives, per part, the translation (and rotation, XYZ Euler in degrees) that puts the
-STL in its link frame: the origin on the joint axes at the centre of each housing.
+STL in its link frame: the origin on the joint axes at the centre of each housing. CORRECTION below
+adds what the meshes themselves show (circle fits of the bearing seats and bores, and the faces that
+rest on each other), so that every frame lies exactly on its joint axes:
+  J1, J3 (and J2, whose pivots match theirs): the y axis bores are 0.35 mm above the given origin.
+  J4: its lower end is the pedestal's design shifted by 55.71 mm, which puts the elbow centre 5.71 mm
+      below the given origin; measured from there the wrist pivot is 150.00 mm up the forearm.
+  J5, J6, guide: their z axis lies 0.3 mm off in x and y.
 
     python3 tools/export_mamri385_meshes.py <dir with Base.STL, J1.STL ... Needle.STL> stl_offsets.json models/mamri385
 
@@ -15,8 +21,14 @@ import sys, os, json, struct
 import numpy as np
 import trimesh
 
+CORRECTION = {
+    'J1': [0, 0, -0.35], 'J2': [0, 0, -0.35], 'J3': [0, 0, -0.35],
+    'J4': [0, 0, 5.71],
+    'J5': [-0.32, -0.35, 0], 'J6': [-0.30, -0.30, 0], 'Needle': [-0.30, -0.30, 0],
+}
+
 # Needle in the holder frame: along +x, tip at the guide tube's end at zero insertion.
-NEEDLE_TIP_X = 48.5   # must match mamri385.js needle.origin
+NEEDLE_TIP_X = 48.67  # must match mamri385.js needle.origin
 NEEDLE_LENGTH = 150.0
 NEEDLE_DIAMETER = 2.1
 HUB = (20.0, 6.0)     # length and diameter of the hub at the needle's back
@@ -67,7 +79,7 @@ def main(src, offsets, out):
             sys.exit(f'{name}: expected one STL file, found {f}')
         m = trimesh.load(os.path.join(src, f[0]))
         R = rot_xyz(link.get('rotate_deg', [0, 0, 0]))
-        tris = m.triangles @ R.T + np.array(link['translate'])
+        tris = m.triangles @ R.T + np.array(link['translate']) + np.array(CORRECTION.get(name, [0, 0, 0]))
         dst = 'guide' if name == 'Needle' else name.lower()
         write_stl(os.path.join(out, dst + '.stl'), tris)
         lo, hi = tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0)

@@ -4,18 +4,18 @@
 //
 // Robot base frame (mm): origin on the floor at the centre of the pedestal, +z up, +x the
 // direction in which the shoulder and elbow tilt the arm at zero yaw (the needle's direction at home).
-// The parts come as STL files with offsets to their link frames (stl_offsets.json): each link frame
-// sits at the centre of its housing, on the joint axes. Upper arm and forearm: 150 mm between their
-// pivots (from the meshes).
-// PROVISIONAL: the shoulder height (the shoulder housing resting on the pedestal), the flange's
-// height above the wrist centre (the flange ring resting on the wrist's output), the guide on top of
-// the flange ring, all joint ranges, the needle and its insertion range, the motor parameters.
+// The parts come as STL files with offsets to their link frames (stl_offsets.json), corrected from
+// the meshes so that each link frame sits exactly on its joint axes (tools/export_mamri385_meshes.py).
+// From the meshes: the shoulder housing rests on the pedestal's step and meets its motor (shoulder
+// axis 50 mm above the floor); 150 mm between the pivots of the upper arm and of the forearm; the
+// flange ring rests on the wrist's output flange and the guide on the ring.
+// PROVISIONAL: all joint ranges, the needle and its insertion range, the motor parameters.
 
 import { ArmNeedleRobot } from './armRobot.js';
 import { NEEDLE_STYLE } from './styles.js';
 
-const RESIN = { color: 0xefe1d2, roughness: 0.45 };
-const GREY = { color: 0xcfcfcf, roughness: 0.5 };
+// Resin links, each a slightly different shade so that neighbours stand apart.
+const shade = (color) => ({ color, roughness: 0.45 });
 const PURPLE = { color: 0x7a4bc4, roughness: 0.45 };
 const STEP = 0.5; // degrees per motor step (provisional)
 
@@ -25,13 +25,13 @@ export const mamri385Config = {
   description: '6-DOF articulated arm (yaw, shoulder, elbow, forearm roll, wrist, flange roll) with a needle guide and needle insertion through it.',
   provisional: true,
   provisionalNote: 'Link meshes and the 150 mm upper arm and forearm are from the CAD parts; the shoulder and flange heights, the guide, the joint ranges, the needle and the motor parameters are estimates.',
-  h1: 150,       // shoulder centre above the floor (shoulder housing resting on the pedestal)
-  upperArm: 150, // shoulder axis to elbow axis
-  forearm: 150,  // elbow centre to wrist axis
-  flange: 56,    // wrist centre to the flange ring's frame (the ring resting on the wrist's output)
-  guide: 14,     // flange frame to the needle guide's base (the guide on top of the ring)
+  h1: 50,          // shoulder axis above the floor
+  upperArm: 150,   // shoulder axis to elbow axis
+  forearm: 150,    // elbow centre to wrist axis
+  flange: 55.73,   // wrist centre to the flange ring's frame (the ring resting on the wrist's output flange)
+  guide: 14.17,    // flange frame to the needle guide's base (the guide resting on the ring)
   needle: {
-    origin: [48.5, 0, 0], // needle tip at zero insertion (platform frame): the end of the guide's tube
+    origin: [48.67, 0, 0], // needle tip at zero insertion (platform frame): the end of the guide's tube
     dir: [1, 0, 0],
     min: 0,
     max: 100,
@@ -56,13 +56,13 @@ export const mamri385Config = {
     basePlateThickness: 0,
     height: 600,
     parts: [
-      { file: 'base', body: 'base', style: RESIN },
-      { file: 'j1', body: 'j1', style: RESIN },
-      { file: 'j2', body: 'j2', style: RESIN },
-      { file: 'j3', body: 'j3', style: RESIN },
-      { file: 'j4', body: 'j4', style: RESIN },
-      { file: 'j5', body: 'j5', style: RESIN },
-      { file: 'j6', body: 'j6', style: GREY },
+      { file: 'base', body: 'base', style: shade(0xcdbfae) },
+      { file: 'j1', body: 'j1', style: shade(0xf2e4d4) },
+      { file: 'j2', body: 'j2', style: shade(0xe3cdb8) },
+      { file: 'j3', body: 'j3', style: shade(0xf5ebdf) },
+      { file: 'j4', body: 'j4', style: shade(0xe8d2bd) },
+      { file: 'j5', body: 'j5', style: shade(0xf0e2d6) },
+      { file: 'j6', body: 'j6', style: shade(0xc9c9cf) },
       { file: 'guide', body: 'guide', style: PURPLE },
       { file: 'needle', body: 'needle', style: NEEDLE_STYLE },
     ],
