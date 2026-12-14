@@ -9,7 +9,8 @@
 // the meshes so that each link frame sits exactly on its joint axes (tools/export_mamri385_meshes.py).
 // From the meshes: the shoulder housing rests on the pedestal's step and meets its motor (shoulder
 // axis 50 mm above the floor); 150 mm between the pivots of the upper arm and of the forearm; the
-// flange ring rests on the wrist's output flange and the guide on the ring.
+// flange ring sits on the wrist housing, its top face (the flange face) flush with the wrist's output
+// hub, and the guide rests on the flange face.
 // PROVISIONAL: all joint ranges, the needle and its insertion range, the motor parameters.
 
 import { ArmNeedleRobot } from './armRobot.js';
@@ -25,18 +26,18 @@ export const mamri385Config = {
   name: 'Mamri385',
   description: '6-DOF articulated arm (yaw, shoulder, elbow, forearm roll, wrist, flange roll) with a needle guide and needle insertion through it.',
   provisional: true,
-  provisionalNote: 'Link meshes and the 150 mm upper arm and forearm are from the CAD parts; the shoulder and flange heights, the guide, the joint ranges, the needle and the motor parameters are estimates.',
+  provisionalNote: 'Link meshes and the 150 mm upper arm and forearm are from the CAD parts; the placement of the guide, the joint ranges, the needle and the motor parameters are estimates.',
   h1: 50,          // shoulder axis above the floor
   upperArm: 150,   // shoulder axis to elbow axis
   forearm: 150,    // elbow centre to wrist axis
-  flange: 21.83,   // wrist centre to the flange ring's frame (the ring on the wrist housing, flush with its output hub)
-  guide: 14.17,    // flange frame to the needle guide's base (the guide resting on the ring)
+  flange: 36,       // wrist centre to the flange face (top of the J6 ring, flush with the wrist's output hub)
+  ringFrame: -14.17, // the J6 ring's mesh frame below the flange face
   // Removable end-effector: the needle guide and needle (removed by default). Without it the tool
-  // point is the centre of the flange ring's top face.
-  endEffector: { bodies: ['guide'], bareTip: 14.17 },
-  platformName: 'Flange', // the readouts' name for the needle-carrying frame (the flange ring's)
+  // point is the flange frame's origin, the centre of the flange face.
+  endEffector: { bodies: ['guide'] },
+  platformName: 'Flange', // the readouts' name for the needle-carrying frame
   needle: {
-    origin: [0, 0, 48.67], // needle tip at zero insertion (flange frame): the end of the guide's tube
+    origin: [0, 0, 34.5], // needle tip at zero insertion (flange frame), end-effector mounted: the end of the guide's tube
     dir: [0, 0, 1],
     min: 0,
     max: 100,

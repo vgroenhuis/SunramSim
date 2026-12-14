@@ -902,7 +902,8 @@ class App {
   updateReadouts() {
     const nb = this.robot.needleAt(this.platform, this.q);
     const p = this.platform;
-    const rpy = toRPY(mulMM(p.R, transpose(this.refPlatform.R))).map((a) => a / DEG);
+    // Orientation relative to the home pose (Mamri385: the base frame's orientation).
+    const rpy = toRPY(mulMM(p.R, transpose(this.robot.homePlatform.R))).map((a) => a / DEG);
     const pn = this.robot.cfg.platformName || 'Platform'; // the body that carries the needle
     const ik = this.lastIK;
     const lines = [
