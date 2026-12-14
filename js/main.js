@@ -526,7 +526,7 @@ class App {
     // Exchangeable end-effectors (Mamri385): the selector shows for robots that have them.
     const ees = robot.endEffectorOptions || [], eeSel = $('endEffector'), eePrev = eeSel.value;
     eeSel.innerHTML = '<option value="">None</option>' + ees.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
-    eeSel.value = ees.some(([k]) => k === eePrev) ? eePrev : '';
+    eeSel.value = ees.some(([k]) => k === eePrev) ? eePrev : (robot.cfg.defaultEndEffector || '');
     eeSel.closest('label').classList.toggle('hidden', !ees.length);
     this.applyEndEffector();
     // Floor grid: fixed in the room, so it stays put when the robot is moved or rotated.

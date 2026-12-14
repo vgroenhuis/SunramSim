@@ -9,9 +9,10 @@ A browser-based simulator for the Sunram family of MRI-guided biopsy robots. It 
 - **Sunram 5**: the successor of Sunram 4. Its cart swings on a curved rail around the breast holder and slides sideways on that rail.
 - **Sunram 6**: a prototype with a turntable on the swinging cart, so the needle can point in any horizontal direction. It was partly built but never finished: the optical-fibre position sensors in each axis were hard to assemble and maintain.
 - **Sunram 7**: the successor of Sunram 6, with the same 5-DOF chain (swing, turntable, lifter, platform, insertion).
-- **Mamri385**: a 6-DOF articulated arm (yaw, shoulder, elbow, forearm roll, wrist, flange roll) with a needle guide on its flange, plus needle insertion through the guide.
+- **Mamri385**: a 6-DOF articulated arm (yaw, shoulder, elbow, forearm roll, wrist, flange roll) with exchangeable needle end-effectors on its flange, plus needle insertion.
+- **Mamri457**: a 5-DOF articulated arm on a geared turntable (yaw, shoulder, elbow, wrist, flange roll) with the same end-effectors, plus needle insertion.
 
-Sunram 1–4 and Mamri385 have no biopsy gun (yet): they only hold a needle, and the procedure ends with the needle tip at the target. Sunram 5, 6 and 7 carry a two-stage pneumatic biopsy gun. When fired, the inner needle shoots forward first, then the outer needle follows. The outer needle cuts off the tissue that sits in the sample notch of the inner needle. Each needle rides on a blue piston, which has 21 mm to travel between the rear and front walls of its chamber in the needle holder. The gun starts cocked: both pistons are against the rear walls. After the biopsy, the sampled core is shown in orange once the needle has been withdrawn.
+Sunram 1–4, Mamri385 and Mamri457 have no biopsy gun (yet): they only hold a needle, and the procedure ends with the needle tip at the target. Sunram 5, 6 and 7 carry a two-stage pneumatic biopsy gun. When fired, the inner needle shoots forward first, then the outer needle follows. The outer needle cuts off the tissue that sits in the sample notch of the inner needle. Each needle rides on a blue piston, which has 21 mm to travel between the rear and front walls of its chamber in the needle holder. The gun starts cocked: both pistons are against the rear walls. After the biopsy, the sampled core is shown in orange once the needle has been withdrawn.
 
 The app opens with Sunram 7 (or the robot you last used) and a **Get started** panel that walks you through a biopsy:
 add an MRI scan, choose a target, position the robot, plan the needle path and perform the biopsy.
@@ -72,8 +73,8 @@ node tests/make-test-dicom.mjs out-dir    # writes an oblique test DICOM series 
 |---|---|
 | Room | The 3D scene ("world"), mm, +z up. The robot starts with its home needle along +x. |
 | Scan | DICOM patient frame **LPS**, mm, placed in the room by the scan gimbal. Targets and plans live here. By default the scan is turned so that the patient's up side (from the patient position: prone ⇒ posterior, +Y) points to the room's +z, with LPS x along the room's x (lying on the side: LPS z along x). |
-| Robot base | Every robot: +z up, +x along the needle at home (Mamri385: in its ready pose). Sunram 1: origin at the centre of the base plate's top surface, the base plate drawing and STEP frame model turned 180° about z. Sunram 5–7: on the floor under the curved J1 rack at zero swing, 260 / 280 / 264 mm from the swing axis (`baseOrigin`; the CAD frames have their origin on the swing axis). Sunram 2–4: as in the robot files (CAD frames). Mamri385: on the floor at the centre of the pedestal, +x the way the shoulder and elbow tilt the arm at zero yaw. |
-| Platform / flange | The moving part that carries the needle (`homePlatform` in the robot file): the hexapod platform for Sunram 1 and the platforms of Sunram 2–7, level at home with +x along the needle. Mamri385 has no platform: it uses its flange frame, at the centre of the flange face (the top of the J6 ring) on the J6 axis, with the needle along +z. At home that frame has the robot base frame's orientation. The readouts call it "Flange" and give its roll/pitch/yaw relative to home. |
+| Robot base | Every robot: +z up, +x along the needle at home (Mamri385: in its ready pose). Sunram 1: origin at the centre of the base plate's top surface, the base plate drawing and STEP frame model turned 180° about z. Sunram 5–7: on the floor under the curved J1 rack at zero swing, 260 / 280 / 264 mm from the swing axis (`baseOrigin`; the CAD frames have their origin on the swing axis). Sunram 2–4: as in the robot files (CAD frames). Mamri385: on the floor at the centre of the pedestal, +x the way the shoulder and elbow tilt the arm at zero yaw. Mamri457: on the floor at the turntable's axis, +x the way the arm tilts at zero yaw, the turntable's motor on the +y side. |
+| Platform / flange | The moving part that carries the needle (`homePlatform` in the robot file): the hexapod platform for Sunram 1 and the platforms of Sunram 2–7, level at home with +x along the needle. Mamri385 and Mamri457 have no platform: they use their flange frame, at the centre of the flange face (the top of the J6 ring) on the J6 axis, with the needle along +z. At home that frame has the robot base frame's orientation. The readouts call it "Flange" and give its roll/pitch/yaw relative to home. |
 | Needle | Tip at zero insertion (`needle.origin`, platform or flange frame), moving along `needle.dir`. |
 
 The 3D view draws four of these frames, with red, green and blue arrows along their x, y and z axes: the room Ψ<sub>w</sub> (world), the robot base Ψ<sub>r</sub>, the scan Ψ<sub>m</sub> (MRI, at the LPS origin; for now drawn level with the room, z up, at the default placement, and turning with the scan, rather than along the LPS axes) and the end-effector Ψ<sub>e</sub> (at the needle tip, oriented as the platform, as the end-effector gimbal is). "Show coordinate frames" in the Robot panel turns them off. Ψ<sub>m</sub> only shows once a scan is loaded. Frames whose origins coincide share one label (for example "Ψ<sub>w</sub>, Ψ<sub>m</sub>" before a scan is placed). While a gimbal is on, the frame under it is hidden, and buttons that would cover its handles move beside its outer ring. The floor grid is fixed in the room, at the floor height of the robot's default placement, so it stays put when the robot is moved or rotated; the scan's outline box moves only with the scan.
@@ -224,7 +225,25 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The needle (14G, 150 mm long), the 0–100 mm insertion range, joint ranges (J1, J4 ±170°, J2 ±100°, J3 ±135°), and the motor step (0.5°) and step rate.
 - Motorized needle: the rack's travel (100 mm, insertion 0 at its rear stop, 100 mm behind its place in the STEP), the needle (153 mm, its tip at the bore exit when retracted; the real needle is still to come).
 - No collision checks between the links.
-- Colours: resin links like the photo, each a slightly different shade; purple guide.; green motorized end-effector, dark green rack.
+- Colours: resin links like the photo, each a slightly different shade; purple guide; green motorized end-effector, dark green rack.
+
+## Mamri457 geometry: status
+
+`js/robots/mamri457.js` holds the parameters; the kinematics are in `js/robots/arm5Robot.js`. The links come from the MamriSTL repository (`Base.STL`, `Link1.STL`, `Link2.STL`, `Link3.STL`, `Flange.STL`, already in their link frames) and the turntable from `MamriGearedTurntable.STEP`; `tools/export_mamri457_meshes.py` writes them to `models/mamri457/`. The end-effectors are the Mamri385's (`models/mamri385/`): the flange has the same 8 holes at r = 25 mm.
+
+- **Chain:** J1 turns the turntable's disc (with its RC-38 motor and reduction gear) about the vertical axis; the arm's base sits on the disc. J2 (shoulder) turns link 1 about the base's y axis, J3 (elbow) link 2 150 mm further up, J4 (wrist) link 3 another 150 mm up, all about y. J5 rolls the flange about link 3's z axis. The last joint inserts the needle along the end-effector's needle line. At zero joints the arm stands straight up.
+- **Five axes:** the three pitch axes are parallel, so the flange's axis always lies in the arm's vertical plane. With the needle across the roll axis (the motorized needle, the default here) every needle line in the workspace can be reached: the roll turns the needle out of the arm's plane. With the needle along the roll axis (no end-effector, or the guide) the needle line must lie in a vertical plane through the yaw axis; the planner then turns the requested direction into the plane through the target, and the End-effector pose sliders and gimbal keep only the needle direction, not the roll about it.
+- **Inverse kinematics:** for a yaw angle, the needle direction fixes the flange roll (two ways) and the sum of the three pitch angles; the yaw is the one that puts the wrist in the arm's plane (a 1-D root search), and the shoulder and elbow follow from the planar two-link solution (elbow up or down). The IK configuration checkboxes are *Shoulder flipped*, *Elbow down* and *Flange flipped* (J5 beyond ±90°).
+- **Home:** all joints 0, the arm straight up: the flange face is 457 mm above the floor. **Ready pose:** J2 20°, J3 70°; with the motorized needle also J4 −90°, so that the flange faces up and the needle is level along +x.
+
+**From the parts:**
+- The turntable's disc top is 30 mm above the floor (its feet). The arm's base plate (41 mm below the shoulder axis) sits on it turned 90°, so that its bolt holes meet the disc's 25 mm hole grid and the plate clears the motor: the shoulder axis is 71 mm above the floor.
+- 150 mm between the pivots of link 1, and of link 2; the flange face is 86 mm above the wrist axis: 71 + 150 + 150 + 86 = 457.
+- Colours as in the photo: black turntable housing and white top ring and disc, white motor on a yellow plate, blue arm base and wrist, black links, white flange.
+
+**Still estimates:**
+- Joint ranges (J1 ±170°, J2 ±100°, J3 ±135°, J4 ±130°, J5 ±200°), the needle and the 0–100 mm insertion range, the motor step (0.5°) and step rate, and which of the 8 steppers drives which joint.
+- No collision checks between the links.
 
 ### CAD meshes
 
@@ -258,6 +277,8 @@ js/robots/sunram6.js       Sunram 6 parameters
 js/robots/sunram7.js       Sunram 7 parameters
 js/robots/armRobot.js      six-axis arm kinematics (Mamri385): closed-form IK, needle insertion through a guide
 js/robots/mamri385.js      Mamri385 parameters
+js/robots/arm5Robot.js     five-axis arm on a turntable (Mamri457): IK for needle lines, needle insertion
+js/robots/mamri457.js      Mamri457 parameters
 tools/export_sunram2_meshes.py  Sunram 2 STEP model → per-body STL meshes
 tools/export_sunram3_meshes.py  Sunram 3 STEP model → per-body STL meshes
 tools/export_sunram4_meshes.py  Sunram 4 STEP model → per-body STL meshes
@@ -265,6 +286,7 @@ tools/export_sunram5_meshes.py  Sunram 5 STEP model → per-body STL meshes
 tools/export_sunram67_meshes.py Sunram 6 and 7 STEP models → per-body STL meshes (and Sunram 5's needles)
 tools/export_mamri385_meshes.py Mamri385 STL parts + offsets → link-frame STL meshes (and a needle)
 tools/export_mamri385_endeffector.py Motorized needle end-effector STEP → flange-frame STL meshes
+tools/export_mamri457_meshes.py Mamri457 link STLs + turntable STEP → link-frame STL meshes
 js/robots/registry.js      list of robots
 js/imaging/                volume model, DICOM loader, synthetic phantom
 js/ui/sliceViews.js        2D reformatted views with overlays

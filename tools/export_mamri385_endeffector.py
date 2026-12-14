@@ -87,7 +87,7 @@ def write_stl(path, tris):
     rec = np.zeros(len(tris), dtype=[('n', '<f4', 3), ('v', '<f4', (3, 3)), ('a', '<u2')])
     rec['n'] = n; rec['v'] = tris
     with open(path, 'wb') as f:
-        f.write(b'SunramSim Mamri385 end-effector'.ljust(80, b' '))
+        f.write(b'SunramSim mesh'.ljust(80, b' '))
         f.write(struct.pack('<I', len(tris)))
         f.write(rec.tobytes())
 
