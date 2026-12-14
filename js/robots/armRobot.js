@@ -5,14 +5,16 @@
 //   joint 3 (revolute) elbow: elbow housing about y, cfg.upperArm further along the upper arm,
 //   joint 4 (revolute) forearm roll about the elbow housing's z axis (same origin),
 //   joint 5 (revolute) wrist: wrist housing about y, cfg.forearm further along the forearm,
-//   joint 6 (revolute) flange roll about the wrist housing's z axis, cfg.flange above its centre,
+//   joint 6 (revolute) flange roll about the wrist housing's z axis; the flange face is cfg.flange
+//                      above the wrist centre,
 //   joint 7 (linear)   needle insertion along the flange's z axis, through the guide.
 // Positive angles about y tilt the arm towards +x (right-handed about +y). At zero joints the arm
 // stands straight up. Axes 4, 5 and 6 meet in the wrist centre (a spherical wrist) and axes 1 and 2
 // meet in the shoulder, so the inverse kinematics are in closed form.
 //
-// The "platform" pose the app works with (and the end-effector frame) is the flange frame: at zero
-// joints it has the robot base frame's orientation. The needle runs along its z axis, and the needle
+// The pose the app works with (its "platform") is the flange frame, on the flange face at the J6
+// axis: at zero joints it has the robot base frame's orientation. With no end-effector mounted it is
+// also the end-effector frame. The needle runs along its z axis, and the needle
 // holder slides along that z axis.
 // Body meshes (base, j1 ... j6, guide, needle) are stored in their own link frames
 // (tools/export_mamri385_meshes.py).
@@ -42,13 +44,13 @@ export class ArmNeedleRobot {
 
   /**
    * Mount or remove the end-effector (cfg.endEffector). Without it the needle line starts at the
-   * flange face (cfg.endEffector.bareTip) rather than at the end of the guide's tube.
+   * flange face (the flange frame's origin) rather than at the end of the guide's tube.
    */
   setEndEffector(on) {
     const ee = this.cfg.endEffector;
     if (!ee) return;
     this.endEffectorMounted = on;
-    this.needle.origin = [0, 0, on ? this.cfg.needle.origin[2] : ee.bareTip];
+    this.needle.origin = [0, 0, on ? this.cfg.needle.origin[2] : 0];
   }
 
   get dof() { return this.joints.length; }
@@ -76,7 +78,10 @@ export class ArmNeedleRobot {
   bodyPoses(platform, q) {
     q = q || this.cfg.home;
     const L = this.linkPoses(q);
-    return { ...L, guide: compose(L.j6, up(this.cfg.guide)), holder: compose(L.j6, up(q[this.ins])) };
+    // The J6 ring's mesh frame sits cfg.ringFrame along z from the flange face; the end-effector's
+    // bodies are stored in the flange frame.
+    const ee = Object.fromEntries((this.cfg.endEffector?.bodies || []).map((b) => [b, L.j6]));
+    return { ...L, j6: compose(L.j6, up(this.cfg.ringFrame || 0)), ...ee, holder: compose(L.j6, up(q[this.ins])) };
   }
 
   platformPose(q) {

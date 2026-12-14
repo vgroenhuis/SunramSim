@@ -58,5 +58,6 @@ test('Mamri385: the end-effector is removed by default; mounting it moves the ti
   const bare = r.fk(r.homeJoints()).tip;
   r.setEndEffector(true);
   const mounted = r.fk(r.homeJoints()).tip;
-  assert.ok(Math.abs(mounted[2] - bare[2] - (48.67 - 14.17)) < 1e-9);
+  assert.ok(Math.abs(mounted[2] - bare[2] - 34.5) < 1e-9);
+  assert.ok(Math.abs(bare[2] - (50 + 150 + 150 + 36)) < 1e-9); // flange face at home
 });

@@ -28,7 +28,7 @@ CORRECTION = {
 }
 
 # Needle in the holder frame: along +z, tip at the guide tube's end at zero insertion.
-NEEDLE_TIP = 48.67  # must match mamri385.js needle.origin
+NEEDLE_TIP = 34.5   # must match mamri385.js needle.origin
 NEEDLE_LENGTH = 150.0
 NEEDLE_DIAMETER = 2.1
 HUB = (20.0, 6.0)     # length and diameter of the hub at the needle's back
