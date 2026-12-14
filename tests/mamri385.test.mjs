@@ -49,3 +49,12 @@ test('Mamri385: planned insertions end at the target along the asked direction',
   }
   assert.ok(ok > 150, `only ${ok} of 200 feasible`);
 });
+
+test('Mamri385: the end-effector is removed by default; mounting it moves the tip to the guide', () => {
+  const r = createMamri385();
+  assert.equal(r.endEffectorMounted, false);
+  const bare = r.fk(r.homeJoints()).tip;
+  r.setEndEffector(true);
+  const mounted = r.fk(r.homeJoints()).tip;
+  assert.ok(Math.abs(mounted[2] - bare[2] - (48.67 - 14.17)) < 1e-9);
+});
