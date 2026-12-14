@@ -52,7 +52,7 @@ test('Mamri457: planned insertions reach the target along the requested directio
 test('Mamri457: with the needle along the roll axis the direction is turned into the arm plane', () => {
   const r = createMamri457();
   r.setEndEffector('guide');
-  const target = [250, 60, 150];
+  const target = [200, 40, 300];
   const plan = r.planNeedle(target, [1, 0.3, -0.3]);
   assert.ok(plan.ok);
   const fk = r.fk(plan.q);
