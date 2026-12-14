@@ -26,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'sunramsim.settings';
 const DEFAULT_ROBOT = 'sunram7'; // shown on a first visit and after "Reset to default"
 const SETTING_FIELDS = [
-  'showRobot', 'showFrames', 'endEffector', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
+  'showRobot', 'showFrames', 'showWorkspace', 'endEffector', 'robotGhost', 'quantize', 'speed', 'showSlices3d', 'showObliqueIn3d', 'thr3d', 'roomUp',
   'dirMode', 'azimuth', 'elevation', 'targetAt', 'depthMode', 'depthValue',
 ];
 const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
@@ -207,6 +207,10 @@ class App {
     this.robotRoot = new THREE.Group();
     this.robotRoot.matrixAutoUpdate = false;
     this.scene.add(this.robotRoot);
+    // Reachable needle-tip workspace (point cloud in the robot base frame), shown on request.
+    this.workspaceRoot = new THREE.Group();
+    this.workspaceRoot.matrixAutoUpdate = false;
+    this.scene.add(this.workspaceRoot);
 
     // Everything expressed in the scan (LPS) frame lives in patientGroup.
     this.patientGroup = new THREE.Group();
@@ -562,6 +566,77 @@ class App {
     this.clearProcedure();
     this.applyJoints(this.q);
     this.updateGuide();
+    this.updateWorkspace();
+  }
+
+  /**
+   * Reachable workspace of the needle tip: random joint values within their ranges (insertion
+   * included) whose pose passes the robot's own checks, drawn as points coloured by height. Sampled
+   * in batches so that the page stays responsive.
+   */
+  updateWorkspace() {
+    const job = (this.workspaceJob = (this.workspaceJob || 0) + 1);
+    for (const c of [...this.workspaceRoot.children]) { this.workspaceRoot.remove(c); c.geometry?.dispose(); c.material?.dispose(); }
+    $('workspaceInfo').textContent = '';
+    this.requestRender?.();
+    const mode = $('showWorkspace').value;
+    if (!mode || !this.robot) return;
+    const robot = this.robot;
+    // With a fixed needle direction every sample needs an IK solution: fewer points, smaller batches.
+    const N = mode === 'dir' ? 5000 : 40000, BATCH = mode === 'dir' ? 100 : 1500;
+    const dir = robot.needleAt(this.platform, this.q).dir;
+    const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geom.setDrawRange(0, 0);
+    const pts = new THREE.Points(geom, new THREE.PointsMaterial({ size: 2.5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }));
+    pts.frustumCulled = false;
+    this.workspaceRoot.add(pts);
+    const zRange = robot.cfg.visual?.height ?? 500;
+    const color = new THREE.Color();
+    let n = 0, tried = 0;
+    const home = robot.homeJoints();
+    const pool = robot.inverse(robot.homePlatform, home).ok ? [{ q: home, platform: robot.homePlatform }] : [];
+    const step = () => {
+      if (job !== this.workspaceJob) return;
+      for (let k = 0; k < BATCH && n < N; k++) {
+        tried++;
+        // Mostly a random step from a pose already found valid (its pose seeds the forward
+        // kinematics of parallel robots); sometimes a uniform sample of the joint ranges.
+        const from = pool.length && Math.random() < 0.8 ? pool[Math.floor(Math.random() * pool.length)] : null;
+        const q = robot.joints.map((j, i) => (from
+          ? Math.min(j.max, Math.max(j.min, from.q[i] + 0.15 * (j.max - j.min) * (Math.random() + Math.random() + Math.random() - 1.5)))
+          : j.min + Math.random() * (j.max - j.min)));
+        let fk;
+        try { fk = robot.fk(q, from ? from.platform : robot.homePlatform); } catch { continue; }
+        if (!fk?.ok || !fk.platform) continue;
+        if (!robot.inverse(fk.platform, q).ok) continue;
+        if (pool.length < 4000) pool.push({ q, platform: fk.platform }); else pool[Math.floor(Math.random() * pool.length)] = { q, platform: fk.platform };
+        const tip = robot.needleAt(fk.platform, q).tip;
+        if (mode === 'dir') {
+          let plan;
+          try { plan = robot.planNeedle(tip, dir); } catch { continue; }
+          if (!plan?.ok) continue;
+          const got = robot.fk(plan.q, plan.platform);
+          if (!got?.ok || dist(robot.needleAt(got.platform, plan.q).tip, tip) > 0.5 || dot(robot.needleAt(got.platform, plan.q).dir, dir) < 0.9995) continue;
+        }
+        pos.set(tip, n * 3);
+        color.setHSL(0.66 - 0.66 * Math.min(1, Math.max(0, tip[2] / zRange)), 0.85, 0.55); // blue low, red high
+        col.set([color.r, color.g, color.b], n * 3);
+        n++;
+      }
+      geom.setDrawRange(0, n);
+      geom.attributes.position.needsUpdate = true;
+      geom.attributes.color.needsUpdate = true;
+      geom.computeBoundingSphere();
+      const limit = mode === 'dir' ? 6 * N : 5 * N, more = n < N && tried < limit;
+      const what = mode === 'dir' ? `along (${dir.map((v) => v.toFixed(2)).join(', ')})` : 'any needle direction';
+      $('workspaceInfo').textContent = `Workspace, ${what}: ${n} of ${tried} sampled tip positions reachable${more ? '…' : ''}`;
+      this.requestRender();
+      if (more) setTimeout(step, 0);
+    };
+    step();
   }
 
   /** Mount the end-effector chosen in the selector (none for ''), for robots that have them. */
@@ -602,6 +677,7 @@ class App {
   setRobotWorld(T) {
     this.robotWorld = { p: [...T.p], R: T.R.map((r) => [...r]) };
     setGroupMatrix(this.robotRoot, this.robotWorld);
+    setGroupMatrix(this.workspaceRoot, this.robotWorld);
     this.syncBaseFields();
     this.updateNeedleWorld();
     if ((this.activeGimbal === 'base' || this.activeGimbal === 'tip') && !this.gimbal.dragging) this.syncHandles();
@@ -1654,8 +1730,11 @@ class App {
       this.updateFrameVisibility();
     };
     $('robotGhost').onchange = () => this.applyRobotOpacity();
+    $('showWorkspace').onchange = () => this.updateWorkspace();
+    $('workspaceUpdate').onclick = () => this.updateWorkspace();
     $('endEffector').onchange = () => {
       this.applyEndEffector();
+      this.updateWorkspace();
       this.clearProcedure();
       this.buildCartesianUI();
       this.applyJoints(this.q);

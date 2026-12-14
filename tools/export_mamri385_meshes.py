@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the Mamri385 arm's STL parts for the simulator, each in its own link frame (see
 js/robots/armRobot.js): base, j1 ... j6 and the needle guide (Needle.STL -> guide.stl), plus a
-simple needle (needle.stl, along +z in the holder frame).
+simple needle with a diamond (three-facet) point (needle.stl, along +z in the holder frame).
 
 stl_offsets.json gives, per part, the translation (and rotation, XYZ Euler in degrees) that puts the
 STL in its link frame: the origin on the joint axes at the centre of each housing. CORRECTION below
@@ -20,6 +20,9 @@ the end of the file name, ignoring case. Requires numpy and trimesh.
 import sys, os, json, struct
 import numpy as np
 import trimesh
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from export_mamri385_endeffector import needle_x  # noqa: E402  (diamond-tipped needle)
 
 CORRECTION = {
     'J1': [0, 0, -0.35], 'J2': [0, 0, -0.35], 'J3': [0, 0, -0.35],
@@ -85,7 +88,7 @@ def main(src, offsets, out):
         lo, hi = tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0)
         print(f'{dst:7s} {len(tris):6d} triangles  {np.round(lo, 1)} .. {np.round(hi, 1)}')
     tip, L = NEEDLE_TIP, NEEDLE_LENGTH
-    needle = cylinder_x(tip - L, tip, NEEDLE_DIAMETER / 2) + cylinder_x(tip - L, tip - L + HUB[0], HUB[1] / 2)
+    needle = needle_x(tip - L, tip, NEEDLE_DIAMETER / 2, np.zeros(3)) + cylinder_x(tip - L, tip - L + HUB[0], HUB[1] / 2)
     needle = np.asarray(needle)[:, :, [1, 2, 0]]  # along x -> along z (a rotation: keeps the winding)
     write_stl(os.path.join(out, 'needle.stl'), needle)
     print(f'needle  {len(needle):6d} triangles')

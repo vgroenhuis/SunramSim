@@ -38,6 +38,7 @@ Features:
 
 - **Joint control**: every motor's position. They can optionally snap to the motor step size ("Discrete motor steps", off by default).
 - **End-effector control**: inverse kinematics for the needle-tip pose, by sliders or the gimbal.
+- **Reachable workspace** (Robot panel): needle-tip positions as points coloured by height (blue low, red high). *Any needle direction*: joint values within their ranges, insertion included, that pass the robot's own checks (40 000 points): mostly random steps from poses already found valid, so that parallel robots (whose random leg lengths rarely fit together) fill their workspace too, plus uniform samples of the joint ranges. *Current needle direction*: those of them that the planner can also reach with the needle along its current direction (5 000 points; slower, as each one needs an IK solution). *Update* samples again, for example after moving the needle.
 - **Image data**: a DICOM series (files, folder, or drag-and-drop) or the built-in synthetic prone
   breast phantom, shown as slice planes in 3D and in a dock with axial, coronal, sagittal and
   needle-aligned views.
@@ -216,7 +217,7 @@ Joint vector `q = [L1 … L6, d]`: L1–L6 are the leg lengths (mm, base ball-jo
 - The shoulder axis is 50.00 mm above the floor. The pedestal's column runs through the J1 housing's bore, and the pedestal's motor sits on top of it. The housing's bottom face rests on the pedestal's step at z = 20, and its top face meets the motor at z = 80.
 - The forearm's lower end is the same design as the top of the pedestal: its column runs through the elbow housing.
 - The flange face (the top of the J6 ring, where the flange frame sits) is 36.00 mm above the wrist centre, flush with the top of the wrist's output hub. The ring's bottom face sits on the wrist housing's face 2 mm above the wrist axis. The ring's own mesh frame is 14.17 mm below the flange face.
-- The guide (`Needle.STL`, hidden in the offsets file) rests on the flange face. The tip at zero insertion is at the end of the guide's tube, 34.5 mm above the flange face.
+- The guide (`Needle.STL`, hidden in the offsets file) rests on the flange face. The tip at zero insertion is at the end of the guide's tube, 34.5 mm above the flange face. The needles (simple stand-ins) have a diamond point: three flat facets, 5 mm long.
 
 - J6 turns ±200°.
 - J5 turns ±130°. (From the meshes, the bare flange and the needle guide would clear J4's cradle all the way round; the motorized end-effector's mount touches it at ±133°, its rack from about −106° depending on J6 and the insertion. The simulator does not check these collisions.)
