@@ -281,7 +281,7 @@ class App {
     if (v) pts.push(...v.corners().map((c) => this.lpsToWorld(c)));
     const base = this.robotWorld;
     const vis = this.robot.cfg.visual;
-    for (const z of [-vis.footHeight, 380]) for (const a of [0, 90, 180, 270]) {
+    for (const z of [-vis.footHeight, vis.height ?? 380]) for (const a of [0, 90, 180, 270]) {
       pts.push(applyPose(base, [vis.basePlateRadius * Math.cos(a * DEG), vis.basePlateRadius * Math.sin(a * DEG), z]));
     }
     const c = scale(pts.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / pts.length);
