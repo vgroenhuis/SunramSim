@@ -36,6 +36,9 @@ export class ArmNeedleRobot {
     this.stepFrequency = cfg.motors.stepFrequency;
     this.ins = 6;
     this.setEndEffector(null);
+    // IK configuration (branch) to prefer; all false: shoulder facing the wrist, elbow up, wrist
+    // not flipped (J4 within ±90°). The app keeps it equal to the current joints' configuration.
+    this.ikBranch = { shoulderBack: false, elbowDown: false, wristFlip: false };
     this.homePlatform = this.platformPose(cfg.home);
   }
 
@@ -178,8 +181,26 @@ export class ArmNeedleRobot {
     return out;
   }
 
+  /** The IK configurations, for the app's switches: [[key, label, title], ...]. */
+  get ikBranchOptions() {
+    return [
+      ['shoulderBack', 'Shoulder flipped', 'J1 turned 180° away from the wrist, the arm reaching back over the top'],
+      ['elbowDown', 'Elbow down', 'Elbow below the line from shoulder to wrist (unchecked: elbow up)'],
+      ['wristFlip', 'Wrist flipped', 'J4 turned 180° (beyond ±90°), with J5 and J6 mirrored (unchecked: J4 near 0)'],
+    ];
+  }
+
+  /** The IK configuration of joints q. */
+  branchOf(q) {
+    const { upperArm: a, forearm: b } = this.cfg;
+    // Wrist centre's distance from the J1 axis, along the arm's own (J1-turned) x axis.
+    const r = a * Math.sin(q[1] * DEG) + b * Math.sin((q[1] + q[2]) * DEG);
+    const back = r < -1e-6;
+    return { shoulderBack: back, elbowDown: back ? q[2] > 1e-9 : q[2] < -1e-9, wristFlip: Math.abs(wrap(q[3])) > 90 };
+  }
+
   /** Best of all IK solutions for the flange at position P (and orientation R6, or z axis dir). */
-  solve(P, R6, dir, d, q) {
+  solve(P, R6, dir, d, q, { strict = false } = {}) {
     const z6 = R6 ? [R6[0][2], R6[1][2], R6[2][2]] : dir;
     const W = sub(P, scale(z6, this.cfg.flange));
     const sols = [];
@@ -196,7 +217,15 @@ export class ArmNeedleRobot {
     }
     if (!sols.length) return { ...this.check(q, [{ leg: 2, type: 'unreachable', value: 0 }]), platform: this.platformPose(q) };
     const dist = (sol) => sol.q.reduce((acc, v, i) => acc + Math.abs(v - q[i]) / (this.joints[i].max - this.joints[i].min), 0);
-    sols.sort((a, b) => (b.ok - a.ok) || (dist(a) - dist(b)));
+    // Feasible first, then the preferred configuration (this.ikBranch), then the nearest.
+    const miss = (sol) => { const br = this.branchOf(sol.q); return Object.keys(br).filter((k) => br[k] !== !!this.ikBranch[k]).length; };
+    // strict: only solutions in the preferred configuration (none: unreachable in it).
+    if (strict) {
+      const keep = sols.filter((sol) => miss(sol) === 0);
+      if (!keep.length) return { ...this.check(q, [{ leg: 2, type: 'unreachable', value: 0 }]), platform: this.platformPose(q) };
+      sols.splice(0, sols.length, ...keep);
+    }
+    sols.sort((a, b) => (b.ok - a.ok) || (miss(a) - miss(b)) || (dist(a) - dist(b)));
     return { ...sols[0], platform: this.platformPose(sols[0].q) };
   }
 
@@ -216,9 +245,9 @@ export class ArmNeedleRobot {
    * Joints that put the needle tip at `tip` with the flange orientation R, keeping the current
    * insertion.
    */
-  ikTip(tip, R, q) {
+  ikTip(tip, R, q, opts) {
     const d = q[this.ins];
-    return this.solve(this.flangeFor(tip, R, d), R, null, d, q);
+    return this.solve(this.flangeFor(tip, R, d), R, null, d, q, opts);
   }
 
   poseForTip(tip, R, q) { return this.ikTip(tip, R, q).platform; }

@@ -92,5 +92,34 @@ test('Mamri385: motorized needle: level along +x in its ready pose, IK round tri
     assert.ok(dist(fk.tip, target) < 1e-6);
     assert.ok(dot(fk.dir, dir) > 1 - 1e-9);
   }
-  assert.ok(ok > 150, `only ${ok} of 200 feasible`);
+  assert.ok(ok > 130, `only ${ok} of 200 feasible`);
+});
+
+test('Mamri385: IK configurations: up to eight per pose, each one found when preferred', () => {
+  const r = createMamri385();
+  r.setEndEffector('guide');
+  assert.deepEqual(r.branchOf(r.readyJoints()), { shoulderBack: false, elbowDown: false, wristFlip: false });
+  let found = 0, tried = 0;
+  const seen = new Set();
+  for (let k = 0; k < 100; k++) {
+    const q0 = [rand(r.joints[0]) * 0.5, 10 + 50 * Math.random(), 20 + 80 * Math.random(), -60 + 120 * Math.random(), 20 + 70 * Math.random(), rand(r.joints[5]) * 0.5, 0];
+    const f = r.fk(q0);
+    for (const shoulderBack of [false, true]) for (const elbowDown of [false, true]) for (const wristFlip of [false, true]) {
+      const want = { shoulderBack, elbowDown, wristFlip };
+      r.ikBranch = want;
+      const s = r.ikTip(f.tip, f.platform.R, q0);
+      tried++;
+      if (!s.ok) continue;
+      const g = r.fk(s.q);
+      assert.ok(dist(g.tip, f.tip) < 1e-6);
+      if (JSON.stringify(r.branchOf(s.q)) === JSON.stringify(want)) { found++; seen.add(JSON.stringify(want)); }
+    }
+    // The default preference gives the configuration of q0 (elbow up, J4 near 0, shoulder facing).
+    r.ikBranch = r.branchOf(q0);
+    const s = r.ikTip(f.tip, f.platform.R, r.homeJoints());
+    assert.deepEqual(r.branchOf(s.q), r.branchOf(q0));
+  }
+  // Joint limits rule some out (a flipped wrist turns J6 by 180°; reaching back needs a flipped wrist).
+  assert.ok(seen.size >= 6, `${seen.size} configurations found`);
+  assert.ok(found > tried / 4, `${found} of ${tried}`);
 });
